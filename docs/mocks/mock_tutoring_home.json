@@ -1,0 +1,21 @@
+{
+  "continueLearning": {
+    "action": "continue_learning",
+    "title": "الدائرة الكهربية",
+    "targetConcept": "المقاومة",
+    "activityType": "lesson",
+    "reason": "كمّل من حيث توقفت: 3/5.",
+    "nextAction": "continue",
+    "lessonId": 6
+  },
+  "dailyMission": {
+    "action": "daily_mission",
+    "title": "مهمة النهارده: المقاومة",
+    "targetConcept": "المقاومة",
+    "activityType": "game",
+    "reason": "دي بتشتغل على حاجة كنت بتغلط فيها.",
+    "nextAction": "play_game"
+  },
+  "isFallback": false,
+  "language": "ar"
+}

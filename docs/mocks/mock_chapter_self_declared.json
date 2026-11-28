@@ -1,0 +1,12 @@
+{
+  "success": true,
+  "message": "تمت العملية بنجاح",
+  "data": {
+    "levelId": 12,
+    "isCompleted": true,
+    "completedVia": "self",
+    "isSelfDeclared": true,
+    "completedAt": "2026-09-28T09:00:00Z",
+    "message": "تمام، سجّلنا إنك خلصت الشابتر ده. تقدر تلغي ده في أي وقت."
+  }
+}

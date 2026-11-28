@@ -1,0 +1,8 @@
+{
+  "gameType": "find_mistake",
+  "targetConcept": "المقاومة",
+  "reason": "لعبة سريعة تتدرب بيها على المقاومة.",
+  "nextAction": "play_game",
+  "isFallback": false,
+  "language": "ar"
+}

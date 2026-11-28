@@ -1,0 +1,27 @@
+{
+  "success": true,
+  "message": "تمت العملية بنجاح",
+  "data": [
+    {
+      "lessonId": 301,
+      "isUnlocked": true,
+      "isCompleted": false,
+      "reason": "Unlocked",
+      "message": "الدرس متاح، يلا نبدأ!"
+    },
+    {
+      "lessonId": 302,
+      "isUnlocked": true,
+      "isCompleted": false,
+      "reason": "ChapterAlreadyComplete",
+      "message": "خلصت الشابتر ده خلاص، فالدرس مفتوح لو عايز تراجع."
+    },
+    {
+      "lessonId": 311,
+      "isUnlocked": true,
+      "isCompleted": true,
+      "reason": "Unlocked",
+      "message": "الدرس متاح، يلا نبدأ!"
+    }
+  ]
+}

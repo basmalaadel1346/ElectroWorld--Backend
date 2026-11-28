@@ -1,0 +1,67 @@
+{
+  "success": true,
+  "message": "تمت العملية بنجاح",
+  "data": {
+    "trackId": 4,
+    "trackCode": "circuits-1",
+    "trackTitle": "دوائر كهربية 1",
+    "usesChapters": true,
+    "allowsSelfDeclaredSkip": true,
+    "chapters": [
+      {
+        "levelId": 11,
+        "title": "قوانين كيرشوف",
+        "order": 1,
+        "isCompleted": true,
+        "completedVia": "lecture",
+        "isSelfDeclared": false,
+        "completedAt": "2026-09-20T10:15:00Z",
+        "isUnlocked": true,
+        "sources": [
+          { "source": "book", "lessonCount": 5, "completedLessonCount": 0, "isComplete": false },
+          { "source": "section", "lessonCount": 3, "completedLessonCount": 0, "isComplete": false },
+          { "source": "lecture", "lessonCount": 4, "completedLessonCount": 4, "isComplete": true }
+        ]
+      },
+      {
+        "levelId": 12,
+        "title": "العابرات من الدرجة الأولى",
+        "order": 2,
+        "isCompleted": true,
+        "completedVia": "self",
+        "isSelfDeclared": true,
+        "completedAt": "2026-09-21T08:00:00Z",
+        "isUnlocked": true,
+        "sources": [
+          { "source": "book", "lessonCount": 6, "completedLessonCount": 0, "isComplete": false },
+          { "source": "lecture", "lessonCount": 5, "completedLessonCount": 0, "isComplete": false }
+        ]
+      },
+      {
+        "levelId": 13,
+        "title": "العابرات من الدرجة التانية",
+        "order": 3,
+        "isCompleted": false,
+        "isSelfDeclared": false,
+        "isUnlocked": true,
+        "sources": [
+          { "source": "book", "lessonCount": 7, "completedLessonCount": 2, "isComplete": false },
+          { "source": "section", "lessonCount": 4, "completedLessonCount": 0, "isComplete": false },
+          { "source": "lecture", "lessonCount": 6, "completedLessonCount": 0, "isComplete": false }
+        ]
+      },
+      {
+        "levelId": 14,
+        "title": "الممانعة والتحليل الطوري",
+        "order": 4,
+        "isCompleted": false,
+        "isSelfDeclared": false,
+        "isUnlocked": false,
+        "sources": [
+          { "source": "book", "lessonCount": 8, "completedLessonCount": 0, "isComplete": false },
+          { "source": "lecture", "lessonCount": 7, "completedLessonCount": 0, "isComplete": false }
+        ]
+      }
+    ]
+  }
+}
