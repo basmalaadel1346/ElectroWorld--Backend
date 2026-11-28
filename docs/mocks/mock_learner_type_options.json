@@ -1,0 +1,28 @@
+{
+  "success": true,
+  "message": "تمت العملية بنجاح",
+  "data": {
+    "learnerTypes": [
+      {
+        "learnerType": "Child",
+        "title": "طفل",
+        "description": "رحلة ملعّبة في عالم الكهرباء، مستوى ورا مستوى.",
+        "requiresTrackChoice": false,
+        "tracks": [
+          { "id": 1, "code": "kids", "learnerType": "Child", "title": "عالم الكهرباء", "description": "رحلة ملعّبة في عالم الكهرباء، مستوى ورا مستوى.", "sortOrder": 1, "levelCount": 3, "isEnrolled": false, "isCurrent": false }
+        ]
+      },
+      {
+        "learnerType": "UniversityStudent",
+        "title": "طالب جامعي",
+        "description": "اختر الكورس اللي بتدرسه، وهنحدد مستواك فيه ونبدأ من المكان المناسب.",
+        "requiresTrackChoice": true,
+        "tracks": [
+          { "id": 2, "code": "electronics-1", "learnerType": "UniversityStudent", "title": "إلكترونيات 1", "sortOrder": 1, "levelCount": 0, "isEnrolled": false, "isCurrent": false },
+          { "id": 4, "code": "circuits-1", "learnerType": "UniversityStudent", "title": "دوائر كهربية 1", "sortOrder": 3, "levelCount": 12, "isEnrolled": false, "isCurrent": false },
+          { "id": 8, "code": "logic-1", "learnerType": "UniversityStudent", "title": "دوائر منطقية 1", "sortOrder": 7, "levelCount": 9, "isEnrolled": false, "isCurrent": false }
+        ]
+      }
+    ]
+  }
+}

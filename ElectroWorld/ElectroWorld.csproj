@@ -1,0 +1,37 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>8e10ce3c-d38a-41be-aeb8-ce2e2ce0a828</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.8" />
+  </ItemGroup>
+
+  <!--
+    The per-audience prompt data packs. They live at the repository root, next to db/
+    and docs/, because they are content somebody who teaches the course edits — not
+    application source. Linked into the output so a published app finds them at
+    Ai:PromptDataPath without the folder having to be deployed separately.
+  -->
+  <ItemGroup>
+    <Content Include="..\prompt-data\**\*.json"
+             Link="prompt-data\%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AssessmentBL\AssessmentBL.csproj" />
+    <ProjectReference Include="..\UsersBL\UsersBL.csproj" />
+    <ProjectReference Include="..\ContentBL\ContentBL.csproj" />
+    <ProjectReference Include="..\GamificationBL\GamificationBL.csproj" />
+    <ProjectReference Include="..\TutoringBL\TutoringBL.csproj" />
+    <ProjectReference Include="..\AIIntegration\AIIntegration.csproj" />
+    <ProjectReference Include="..\Shared\Shared.csproj" />
+  </ItemGroup>
+
+</Project>

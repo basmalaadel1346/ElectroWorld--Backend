@@ -1,0 +1,31 @@
+{
+  "success": true,
+  "message": "تمت العملية بنجاح",
+  "data": {
+    "trackId": 1,
+    "trackCode": "kids",
+    "trackTitle": "عالم الكهرباء",
+    "usesChapters": false,
+    "allowsSelfDeclaredSkip": false,
+    "chapters": [
+      {
+        "levelId": 1,
+        "title": "الكهرباء من حولنا",
+        "order": 1,
+        "isCompleted": false,
+        "isSelfDeclared": false,
+        "isUnlocked": true,
+        "sources": []
+      },
+      {
+        "levelId": 2,
+        "title": "الدائرة المغلقة",
+        "order": 2,
+        "isCompleted": false,
+        "isSelfDeclared": false,
+        "isUnlocked": false,
+        "sources": []
+      }
+    ]
+  }
+}

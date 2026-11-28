@@ -1,0 +1,16 @@
+{
+  "conversationId": 51,
+  "status": "Active",
+  "lessonId": 6,
+  "topic": "المقاومة",
+  "turnsTaken": 2,
+  "maxTurns": 10,
+  "question": "وايه اللي بيحصل لو شلنا المقاومة خالص؟",
+  "feedback": "بالظبط! المقاومة الأكبر معناها تيار أقل.",
+  "answerEvaluation": "correct",
+  "nextAction": "follow_up",
+  "conceptUnderstood": true,
+  "outcome": "Answered",
+  "language": "ar",
+  "callsLeftToday": 198
+}

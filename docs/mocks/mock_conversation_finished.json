@@ -1,0 +1,15 @@
+{
+  "conversationId": 51,
+  "status": "Finished",
+  "lessonId": 6,
+  "topic": "المقاومة",
+  "turnsTaken": 5,
+  "maxTurns": 10,
+  "feedback": "ممتاز! فهمت العلاقة بين المقاومة والتيار.",
+  "answerEvaluation": "correct",
+  "nextAction": "finish",
+  "conceptUnderstood": true,
+  "outcome": "Answered",
+  "language": "ar",
+  "callsLeftToday": 195
+}

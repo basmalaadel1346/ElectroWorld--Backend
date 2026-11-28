@@ -1,0 +1,13 @@
+{
+  "conversationId": 51,
+  "status": "Active",
+  "lessonId": 6,
+  "topic": "المقاومة",
+  "turnsTaken": 1,
+  "maxTurns": 10,
+  "question": "لو زوّدنا المقاومة في الدايرة، التيار هيزيد ولا هيقل؟",
+  "conceptUnderstood": false,
+  "outcome": "Answered",
+  "language": "ar",
+  "callsLeftToday": 199
+}

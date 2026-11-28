@@ -1,0 +1,29 @@
+{
+  "attemptId": 58,
+  "quizId": 7,
+  "trackId": 4,
+  "stageNumber": 6,
+  "questionsAsked": 18,
+  "maxQuestions": 20,
+  "estimatedStagesRemaining": 0,
+  "isComplete": true,
+  "result": {
+    "levelId": 9,
+    "levelTitle": "الدوائر المتسلسلة",
+    "levelOrder": 9,
+    "trackId": 4,
+    "scorePercentage": 66.67,
+    "passPercentage": 75,
+    "placedAt": "2026-09-28T09:20:11.4210000Z",
+    "questionsAsked": 18,
+    "stoppedAtQuestionLimit": false,
+    "lessonsCompleted": 22,
+    "levels": [
+      { "levelId": 4, "levelTitle": "أساسيات", "questionsAsked": 3, "correctAnswers": 3, "totalPoints": 3, "earnedPoints": 3, "scorePercentage": 100, "mastered": true, "assessed": true, "probed": true },
+      { "levelId": 6, "levelTitle": "المقاومات", "questionsAsked": 3, "correctAnswers": 3, "totalPoints": 3, "earnedPoints": 3, "scorePercentage": 100, "mastered": true, "assessed": true, "probed": true },
+      { "levelId": 9, "levelTitle": "الدوائر المتسلسلة", "questionsAsked": 3, "correctAnswers": 1, "totalPoints": 3, "earnedPoints": 1, "scorePercentage": 33.33, "mastered": false, "assessed": true, "probed": true },
+      { "levelId": 12, "levelTitle": "تحليل الدوائر", "questionsAsked": 3, "correctAnswers": 0, "totalPoints": 3, "earnedPoints": 0, "scorePercentage": 0, "mastered": false, "assessed": true, "probed": true }
+    ]
+  },
+  "language": "ar"
+}

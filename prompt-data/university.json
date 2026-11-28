@@ -1,0 +1,308 @@
+{
+  "_README": "STARTING POINT, NOT YOUR SYLLABUS. Written from standard undergraduate course outlines so the feature works out of the box. Replace chapters / key_relations / common_mistakes with your department's own before going live. See README.md in this folder. 'code' must match LearningContent.Tracks.Code.",
+  "audience": "university_student",
+  "notes": "Answers are in academic Arabic, with the English technical term in brackets on first use — the textbook, the exam and every datasheet are in English. Symbols, variable names and component designators stay in Latin script inside Arabic sentences (R1, Q2, Vcc, omega, tau). Always state the assumption an answer rests on: ideal op-amp, small-signal, steady state, linear region.",
+  "preferred_terms": [
+    "الممانعة (impedance)",
+    "المفاعلة (reactance)",
+    "دالة التحويل (transfer function)",
+    "الاستجابة العابرة (transient response)",
+    "الحالة المستقرة (steady state)",
+    "معامل القدرة (power factor)",
+    "القيمة الفعّالة (RMS)",
+    "نقطة التشغيل (operating point / Q-point)",
+    "التغذية الراجعة (feedback)",
+    "هامش الطور (phase margin)",
+    "آلة الحالة المنتهية (finite state machine)"
+  ],
+  "avoid_terms": [
+    "تقريبًا كده",
+    "زي ما تكون",
+    "بيشبه فلتر"
+  ],
+  "subjects": [
+    {
+      "code": "circuits-1",
+      "title": "Electric Circuits 1",
+      "title_ar": "دوائر كهربية 1",
+      "chapters": [
+        "Charge, current, voltage, power and energy",
+        "Circuit elements and independent/dependent sources",
+        "Ohm's law, KCL and KVL",
+        "Series-parallel reduction, voltage and current dividers",
+        "Nodal analysis (including supernodes)",
+        "Mesh analysis (including supermeshes)",
+        "Linearity, superposition and source transformation",
+        "Thevenin and Norton equivalents, maximum power transfer",
+        "The ideal operational amplifier",
+        "Capacitors and inductors",
+        "First-order RC and RL transients",
+        "Second-order RLC transients"
+      ],
+      "key_relations": [
+        "V = I·R,  P = V·I = I^2·R = V^2/R",
+        "KCL: sum of currents into a node = 0;  KVL: sum of voltages around a loop = 0",
+        "i = C·dv/dt,  v = L·di/dt",
+        "First order: x(t) = x(inf) + [x(0+) - x(inf)]·e^(-t/tau), tau = RC or L/R",
+        "Second order: s^2 + 2·alpha·s + omega0^2 = 0, alpha = R/(2L) series, omega0 = 1/sqrt(LC)",
+        "Thevenin: Vth = open-circuit voltage, Rth = resistance seen with sources deactivated",
+        "Max power transfer: RL = Rth"
+      ],
+      "common_mistakes": [
+        "Sign and reference-direction errors in KVL — the single most common source of a wrong answer at this level",
+        "Deactivating a DEPENDENT source when finding Rth; only independent sources are deactivated",
+        "Treating capacitor voltage or inductor current as discontinuous at t = 0; both are continuous",
+        "Using a series-parallel shortcut across a bridge that is not series-parallel",
+        "Forgetting that the op-amp virtual short only holds under negative feedback in the linear region",
+        "Computing tau from the source resistance instead of the resistance seen by the storage element",
+        "Confusing overdamped, critically damped and underdamped by comparing alpha to omega0 the wrong way round"
+      ]
+    },
+    {
+      "code": "circuits-2",
+      "title": "Electric Circuits 2",
+      "title_ar": "دوائر كهربية 2",
+      "chapters": [
+        "Sinusoids and phasor representation",
+        "Impedance, admittance and phasor-domain circuit laws",
+        "AC steady-state analysis (nodal, mesh, Thevenin)",
+        "AC power: instantaneous, average, RMS, apparent, complex",
+        "Power factor and power-factor correction",
+        "Balanced three-phase circuits (Y and delta)",
+        "Magnetically coupled circuits and the ideal transformer",
+        "Frequency response and Bode plots",
+        "Series and parallel resonance, quality factor and bandwidth",
+        "Passive filters",
+        "Two-port networks",
+        "Laplace-transform circuit analysis"
+      ],
+      "key_relations": [
+        "Z_R = R,  Z_L = jωL,  Z_C = 1/(jωC)",
+        "S = V·I* = P + jQ,  P = |V||I|cos(θ),  pf = cos(θ)",
+        "V_rms = V_m/sqrt(2) for a sinusoid only",
+        "Series resonance: ω0 = 1/sqrt(LC),  Q = ω0·L/R,  BW = ω0/Q",
+        "Balanced Y: V_line = sqrt(3)·V_phase, currents equal; balanced delta: I_line = sqrt(3)·I_phase",
+        "Ideal transformer: V1/V2 = N1/N2,  I1/I2 = N2/N1,  Z_reflected = (N1/N2)^2 · Z_load"
+      ],
+      "common_mistakes": [
+        "Mixing peak and RMS values inside one power calculation",
+        "Adding impedance magnitudes instead of the complex quantities",
+        "Taking the sign of Q backwards: inductive load absorbs positive Q, capacitive load negative",
+        "Applying V_rms = V_m/sqrt(2) to a non-sinusoidal waveform",
+        "Losing the sqrt(3) — or applying it to the wrong quantity — in three-phase problems",
+        "Ignoring the dot convention on coupled inductors, which flips the sign of the mutual term",
+        "Forgetting the initial-condition terms when using Laplace on a circuit that was not at rest"
+      ]
+    },
+    {
+      "code": "electronics-1",
+      "title": "Electronics 1",
+      "title_ar": "إلكترونيات 1",
+      "chapters": [
+        "Semiconductor materials, doping, drift and diffusion",
+        "The pn junction and the diode equation",
+        "Diode models: ideal, constant-voltage-drop, small-signal; load-line analysis",
+        "Rectifiers, clippers, clampers and Zener regulators",
+        "BJT structure, operating regions and characteristics",
+        "BJT DC biasing and the Q-point",
+        "BJT small-signal models (hybrid-pi and T)",
+        "BJT single-stage amplifiers: CE, CB, CC",
+        "MOSFET structure and I-V characteristics",
+        "MOSFET DC biasing",
+        "MOSFET single-stage amplifiers: CS, CG, CD"
+      ],
+      "key_relations": [
+        "I_D = I_S·(e^(V_D/(n·V_T)) - 1),  V_T ≈ 25.9 mV at 300 K",
+        "BJT active region: I_C = beta·I_B = alpha·I_E,  g_m = I_C/V_T,  r_pi = beta/g_m",
+        "MOSFET saturation: I_D = (1/2)·k_n·(V_GS - V_th)^2·(1 + lambda·V_DS),  g_m = sqrt(2·k_n·I_D)",
+        "CE voltage gain: A_v = -g_m·(R_C || r_o || R_L)",
+        "CS voltage gain: A_v = -g_m·(R_D || r_o || R_L)",
+        "Full-wave rectifier ripple: V_r ≈ V_p/(2·f·R·C)"
+      ],
+      "common_mistakes": [
+        "Applying small-signal formulas without first confirming the device is in the active/saturation region",
+        "Using beta as a design constant; it varies widely between parts and with temperature",
+        "Forgetting to short capacitors and deactivate DC sources when drawing the small-signal circuit",
+        "Confusing the MOSFET's saturation region with the BJT's saturation region — they are opposite ideas",
+        "Missing the sign: CE and CS invert, CC and CD do not",
+        "Using the ideal diode model where the 0.7 V drop actually decides the answer, and vice versa",
+        "Assuming V_GS > V_th is enough for saturation, without also checking V_DS > V_GS - V_th"
+      ]
+    },
+    {
+      "code": "electronics-2",
+      "title": "Electronics 2",
+      "title_ar": "إلكترونيات 2",
+      "chapters": [
+        "Amplifier frequency response and the Miller effect",
+        "Multistage amplifiers and cascode configurations",
+        "The differential pair and common-mode rejection",
+        "Current mirrors and active loads",
+        "Feedback: the four topologies and their effects",
+        "Loop gain, stability and compensation",
+        "Internal design of the operational amplifier",
+        "Power amplifiers: class A, B and AB, efficiency and distortion",
+        "Oscillators: Barkhausen criterion, RC and LC types",
+        "Active filters"
+      ],
+      "key_relations": [
+        "Closed-loop gain: A_f = A/(1 + A·beta),  desensitivity factor = 1 + A·beta",
+        "Miller: C_in = C_gd·(1 + |A_v|)",
+        "Gain-bandwidth product is approximately constant for a compensated op-amp",
+        "Differential pair: A_d = -g_m·R_D,  CMRR = |A_d/A_cm|",
+        "Barkhausen: |A·beta| = 1 and angle(A·beta) = 0 at the oscillation frequency",
+        "Class B ideal efficiency = 78.5%; class A = 25%"
+      ],
+      "common_mistakes": [
+        "Identifying the feedback topology from the schematic's appearance rather than from what is sampled and what is fed back",
+        "Ignoring the Miller multiplication of C_gd, then wondering why the measured bandwidth is far lower than predicted",
+        "Assuming a larger phase margin is always better; it costs bandwidth",
+        "Treating the two halves of a differential pair as independent",
+        "Confusing slew-rate limiting with small-signal bandwidth limiting",
+        "Forgetting that a current mirror's accuracy depends on device matching, not on the formula"
+      ]
+    },
+    {
+      "code": "control-1",
+      "title": "Control Systems 1",
+      "title_ar": "تحكم 1",
+      "chapters": [
+        "Modelling mechanical, electrical and electromechanical systems",
+        "Transfer functions and block-diagram reduction",
+        "Signal-flow graphs and Mason's rule",
+        "Time response of first-order systems",
+        "Time response of second-order systems: overshoot, settling time, damping",
+        "Steady-state error and system type",
+        "Stability and the Routh-Hurwitz criterion",
+        "Root-locus construction rules",
+        "Design via root locus: P, PI, PD and PID",
+        "Frequency response and Bode plots",
+        "Nyquist stability criterion",
+        "Gain margin and phase margin"
+      ],
+      "key_relations": [
+        "Standard second order: G(s) = omega_n^2/(s^2 + 2·zeta·omega_n·s + omega_n^2)",
+        "%OS = 100·e^(-zeta·pi/sqrt(1 - zeta^2)),  T_s ≈ 4/(zeta·omega_n),  T_p = pi/(omega_n·sqrt(1 - zeta^2))",
+        "e_ss for a step with a type-0 system = 1/(1 + Kp)",
+        "Root locus on the real axis lies to the left of an odd count of poles and zeros",
+        "Asymptote angles = (2k + 1)·180/(n - m)",
+        "GM and PM are read at the phase-crossover and gain-crossover frequencies respectively"
+      ],
+      "common_mistakes": [
+        "Reading settling time and overshoot off the second-order formulas for a system that is not standard second order",
+        "Cancelling a pole against a zero in the right half plane and declaring the system stable",
+        "Applying steady-state-error formulas to a system that is not unity-feedback without converting it first",
+        "Counting only poles, not poles minus zeros, when finding the number of asymptotes",
+        "Concluding instability from a single Routh sign change without checking for a row of zeros",
+        "Confusing open-loop and closed-loop poles when interpreting a root locus",
+        "Reading gain margin as a gain rather than as the factor by which gain may increase"
+      ]
+    },
+    {
+      "code": "control-2",
+      "title": "Control Systems 2",
+      "title_ar": "تحكم 2",
+      "chapters": [
+        "State-space representation and conversion to and from transfer functions",
+        "Solution of the state equations and the matrix exponential",
+        "Controllability and observability",
+        "State-feedback design and pole placement",
+        "Observer (estimator) design and the separation principle",
+        "Lead, lag and lead-lag compensator design",
+        "PID structures and tuning",
+        "Sampling, the z-transform and discrete transfer functions",
+        "Stability of discrete systems and the unit circle",
+        "Digital controller design and discretisation methods",
+        "Introduction to nonlinear systems and describing functions",
+        "Introduction to optimal control and LQR"
+      ],
+      "key_relations": [
+        "x_dot = A·x + B·u,  y = C·x + D·u",
+        "x(t) = e^(A·t)·x(0) + integral of e^(A·(t - tau))·B·u(tau) dtau",
+        "Controllable if rank[B  A·B  ...  A^(n-1)·B] = n; observable if rank[C; C·A; ...; C·A^(n-1)] = n",
+        "State feedback u = -K·x places the eigenvalues of (A - B·K)",
+        "Discrete stability: all poles strictly inside |z| = 1",
+        "Nyquist sampling: f_s > 2·f_max, and in practice 10-20x the closed-loop bandwidth"
+      ],
+      "common_mistakes": [
+        "Designing state feedback for a system that is not controllable, and not checking first",
+        "Placing observer poles at the same speed as the controller poles; the observer must be faster",
+        "Treating the state-space representation as unique — it is not, only the eigenvalues are",
+        "Mapping s-plane stability rules onto the z-plane: the boundary is the unit circle, not the imaginary axis",
+        "Ignoring the sampling delay when discretising a controller designed in continuous time",
+        "Cancelling a plant pole with a compensator zero and assuming the cancellation is exact in hardware"
+      ]
+    },
+    {
+      "code": "logic-1",
+      "title": "Digital Logic Design 1",
+      "title_ar": "دوائر منطقية 1",
+      "chapters": [
+        "Number systems, base conversion and signed representations",
+        "Binary codes: BCD, Gray, ASCII, parity",
+        "Boolean algebra and De Morgan's theorems",
+        "Logic gates and universal gates",
+        "Canonical forms: sum of products and product of sums",
+        "Karnaugh-map simplification up to five variables",
+        "Don't-care conditions",
+        "The Quine-McCluskey method",
+        "Adders, subtractors and carry look-ahead",
+        "Comparators",
+        "Decoders and encoders",
+        "Multiplexers and demultiplexers",
+        "Static and dynamic hazards"
+      ],
+      "key_relations": [
+        "De Morgan: NOT(A·B) = NOT(A) + NOT(B),  NOT(A + B) = NOT(A)·NOT(B)",
+        "Two's complement of an n-bit number: 2^n - N; negate by inverting and adding 1",
+        "Full adder: S = A xor B xor Cin,  Cout = A·B + Cin·(A xor B)",
+        "A K-map group must be a power of two in size and may wrap around the edges",
+        "An n-to-1 multiplexer can implement any function of n+1 variables"
+      ],
+      "common_mistakes": [
+        "Treating a don't-care as a 0 or a 1 consistently, instead of using whichever gives the larger group",
+        "Missing wrap-around groups at the edges and corners of a K-map",
+        "Grouping three or six cells — group sizes are powers of two",
+        "Reading a K-map for POS as if it were SOP, and losing the complement",
+        "Forgetting the sign-extension rule when widening a two's-complement number",
+        "Ignoring overflow in signed addition: it is a sign-bit condition, not a carry-out"
+      ]
+    },
+    {
+      "code": "logic-2",
+      "title": "Digital Logic Design 2",
+      "title_ar": "دوائر منطقية 2",
+      "chapters": [
+        "Latches: SR and gated D",
+        "Flip-flops: D, JK and T, and edge triggering",
+        "Timing: setup, hold, propagation delay and metastability",
+        "Registers and shift registers",
+        "Asynchronous (ripple) counters",
+        "Synchronous and modulo-N counters",
+        "Analysis of synchronous sequential circuits",
+        "State-machine design: Moore and Mealy",
+        "State reduction and state assignment",
+        "ASM charts and algorithmic state machines",
+        "Memory: ROM, RAM, PLA, PAL, CPLD and FPGA",
+        "Introduction to HDL description of sequential circuits"
+      ],
+      "key_relations": [
+        "D flip-flop: Q(next) = D",
+        "JK flip-flop: Q(next) = J·NOT(Q) + NOT(K)·Q",
+        "T flip-flop: Q(next) = T xor Q",
+        "Maximum clock frequency = 1/(t_pd + t_comb + t_setup)",
+        "A modulo-N counter needs ceil(log2(N)) flip-flops",
+        "Moore outputs depend on the state only; Mealy outputs depend on state and input"
+      ],
+      "common_mistakes": [
+        "Mixing a latch and a flip-flop in the same argument; level-sensitive and edge-triggered behave differently",
+        "Ignoring hold-time violations because setup time was met",
+        "Feeding an asynchronous input into a state machine without a synchroniser",
+        "Drawing Mealy outputs on states rather than on transitions",
+        "Forgetting to define the unused states of a modulo-N counter, leaving the machine able to lock up",
+        "Using a ripple counter where the decoded output matters — the stages do not change together",
+        "Writing the next-state table from the excitation table of the wrong flip-flop type"
+      ]
+    }
+  ]
+}

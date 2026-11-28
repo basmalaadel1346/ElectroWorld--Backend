@@ -1,0 +1,8 @@
+{
+  "isConfigured": true,
+  "isHealthy": true,
+  "checkedAt": "2026-09-28T09:15:00.0000000Z",
+  "callsPerMinute": 6,
+  "callsPerDay": 200,
+  "maxConversationTurns": 10
+}

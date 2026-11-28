@@ -1,0 +1,10 @@
+{
+  "success": true,
+  "message": "تمت العملية بنجاح",
+  "data": {
+    "levelId": 12,
+    "isCompleted": false,
+    "isSelfDeclared": false,
+    "message": "لغينا التخطي. الشابتر رجع مفتوح من أوله."
+  }
+}

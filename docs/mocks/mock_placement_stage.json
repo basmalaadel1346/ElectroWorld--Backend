@@ -1,0 +1,52 @@
+{
+  "attemptId": 58,
+  "quizId": 7,
+  "trackId": 4,
+  "stageNumber": 1,
+  "levelId": 12,
+  "levelTitle": "تحليل الدوائر",
+  "questionsAsked": 3,
+  "maxQuestions": 20,
+  "estimatedStagesRemaining": 5,
+  "isComplete": false,
+  "language": "ar",
+  "languageFallbackApplied": false,
+  "questions": [
+    {
+      "questionId": 301,
+      "questionText": "ما قانون أوم؟",
+      "questionType": "MultipleChoice",
+      "difficulty": "Medium",
+      "displayOrder": 1,
+      "points": 1,
+      "options": [
+        { "optionId": 3001, "optionText": "V = I × R", "displayOrder": 1 },
+        { "optionId": 3002, "optionText": "V = I ÷ R", "displayOrder": 2 }
+      ]
+    },
+    {
+      "questionId": 302,
+      "questionText": "المقاومة الأكبر تعني تيارًا أقل.",
+      "questionType": "TrueFalse",
+      "difficulty": "Easy",
+      "displayOrder": 2,
+      "points": 1,
+      "options": [
+        { "optionId": 3010, "optionText": "صح", "displayOrder": 1 },
+        { "optionId": 3011, "optionText": "خطأ", "displayOrder": 2 }
+      ]
+    },
+    {
+      "questionId": 303,
+      "questionText": "وحدة قياس المقاومة هي؟",
+      "questionType": "MultipleChoice",
+      "difficulty": "Easy",
+      "displayOrder": 3,
+      "points": 1,
+      "options": [
+        { "optionId": 3020, "optionText": "الأوم", "displayOrder": 1 },
+        { "optionId": 3021, "optionText": "الفولت", "displayOrder": 2 }
+      ]
+    }
+  ]
+}

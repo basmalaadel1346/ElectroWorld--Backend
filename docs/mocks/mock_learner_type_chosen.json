@@ -1,0 +1,13 @@
+{
+  "success": true,
+  "message": "تم حفظ اختيارك",
+  "data": {
+    "trackId": 4,
+    "trackCode": "circuits-1",
+    "trackTitle": "دوائر كهربية 1",
+    "learnerType": "UniversityStudent",
+    "isCurrent": true,
+    "enrolledAt": "2026-09-28T09:00:00Z",
+    "levelCount": 12
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "_README": "The kids' track. Chapters here are the child's worlds/levels. Replace to match LearningContent.Levels for the 'kids' track.",
+  "audience": "child",
+  "notes": "Arabic is the first language of every answer. English component names appear once in brackets on first use, then never again. Numbers stay whole: a child who reads '1.5 volts' loses the sentence.",
+  "preferred_terms": [
+    "بطارية (battery)",
+    "سلك (wire)",
+    "مصباح (lamp)",
+    "مفتاح (switch)",
+    "دائرة (circuit)",
+    "تيار (current)",
+    "جهد (voltage)",
+    "مقاومة (resistor)",
+    "لمبة LED",
+    "طاقة"
+  ],
+  "avoid_terms": [
+    "ممانعة",
+    "مفاعلة",
+    "طور",
+    "تفاضل",
+    "تكامل",
+    "لوغاريتم",
+    "أشباه الموصلات المنحازة",
+    "دالة التحويل",
+    "القيمة الفعّالة"
+  ],
+  "subjects": [
+    {
+      "code": "kids",
+      "title": "The World of Electricity",
+      "title_ar": "عالم الكهرباء",
+      "chapters": [
+        "الكهرباء من حولنا",
+        "الدائرة المغلقة والمفتوحة",
+        "البطارية ومصدر الطاقة",
+        "الأسلاك والموصلات والعوازل",
+        "المفتاح: بنفتح ونقفل",
+        "المصباح و LED",
+        "المقاومة: بتهدّي التيار",
+        "التوالي والتوازي",
+        "الأمان مع الكهرباء",
+        "مشاريع صغيرة"
+      ],
+      "key_relations": [
+        "التيار محتاج طريق مقفول يرجع منه للبطارية",
+        "الكهرباء بتمشي في أسهل طريق",
+        "المقاومة الأكبر تعني تيار أقل ولمبة أضعف",
+        "في التوالي: سلك واحد مقطوع يوقّف كل حاجة",
+        "في التوازي: كل لمبة لها طريقها، فواحدة تفصل والباقي شغال"
+      ],
+      "common_mistakes": [
+        "يفتكر إن سلك واحد كفاية، وينسى إن اللازم طريق يروح وطريق يرجع",
+        "يوصّل اللمبة على طرف واحد من البطارية بس",
+        "يخلط بين التيار والجهد ويستخدمهم بنفس المعنى",
+        "يفتكر إن البطارية الأكبر معناها اللمبة أنور دايمًا",
+        "يعكس طرفَي LED وبعدين يفتكر إنها بايظة",
+        "يفتكر إن المقاومة بتوقّف التيار خلاص، مش بتقلّله"
+      ]
+    }
+  ]
+}
