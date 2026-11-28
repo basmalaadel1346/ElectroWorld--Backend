@@ -1,39 +1,4 @@
-﻿/* ============================================================================
-   000_AssessmentSchema.sql — the Assessment schema, from an empty database
-   ----------------------------------------------------------------------------
-   This script's only job is to stand up Assessment.* objects. It contains NO
-   DDL for any other module: nothing for LearningContent.*, Users.*, dbo.*,
-   Gamification or anything else — not even a reference copy.
-
-   Cross-module references are plain columns with NO foreign key, by design:
-       QuizAttempts.UserId, UserTopicStats.UserId, UserPlacements.UserId
-                                      → Users.Users.Id
-       Quizzes.LevelId, UserPlacements.PlacedLevelId
-                                      → LearningContent.Levels.Id
-       Quizzes.LessonId               → LearningContent.Lessons.Id
-   If a requirement ever seems to need one of these as a real FK, that is the
-   signal to use a Shared contract instead (ILessonAvailability, ILevelCatalog,
-   ILearnerProfile are the existing ones) — not to add the FK here.
-
-   End state: this is the current schema, so a database built from this script
-   needs no migration. A database built from an EARLIER version of this script
-   is brought up to date by the numbered migrations in this folder, in order:
-       001_points_ai_essays_image_descriptions.sql — snapshot Points per
-           attempt question, AI-only essay grading, and a required description
-           for every image.
-       002_optional_topics_hint_level_uniqueness.sql — a question may belong
-           to no topic, and each Hint-button level is saved once per attempt
-           and question, whatever the language.
-       003_draft_quizzes_level_skip_essay_fallback.sql — a new quiz is a draft,
-           a learner has one live attempt per quiz, the level-skip challenge,
-           and essays that always reach a final state.
-
-   The Gamification schema is a separate module with its own script:
-       004_GamificationSchema.sql — Sparks, streaks, freezes and the shop.
-
-   Run against an empty database, then scaffold AssessmentDA from it.
-   ========================================================================== */
-
+﻿
 USE VoltDB;
 GO
 

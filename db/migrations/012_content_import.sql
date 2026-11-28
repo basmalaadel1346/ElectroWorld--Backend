@@ -1,39 +1,3 @@
-/* ============================================================================
-   Migration 012 — importing content from PDF, ZIP or a folder
-   ----------------------------------------------------------------------------
-   Spec phase 2. An admin uploads a book, a set of slides or a whole folder of
-   them; the system checks the files, reads the structure from the folder names,
-   matches it against what exists, extracts the text, splits it into chapters,
-   pulls out the questions already printed in it, and shows the admin a preview to
-   fix. Only when the admin approves does anything reach the curriculum — and then
-   everything arrives as a DRAFT.
-
-   No AI anywhere in this script's flow. Chapter splitting is, in order: the
-   admin's own chapter count, the PDF's bookmarks, "Chapter N" / "الفصل" / "الباب"
-   headings, then plain page size. Questions are extracted by fixed rules.
-
-   Tables
-   ------
-   ImportJobs        one upload, its target (university … subject) and its state
-   ImportFiles       one PDF in it, with the placement read from its folder path
-   ImportPages       the text of every page — what the split-screen review shows
-                     on the right, and what every extracted item points back to
-   ImportChapters    the proposed chapters, which the admin may rename, merge,
-                     split, move and reorder before approving
-   ImportQuestions   questions found in the PDF, with the answer key when there is
-                     one; the admin sets the rest "next to the page"
-
-   And four columns on existing tables, so an approved lesson keeps pointing at the
-   page it came from (every primary item has a page number):
-     Lessons.SourceFileId, SourceStartPage, SourceEndPage
-     LessonContents.SourceFileId, SourcePage
-
-   The original files live under the private media root (originals/…), never under
-   /uploads: the admin may download the book, a student never sees it.
-
-   Order and safety: each part is one transaction (XACT_ABORT ON); every step is
-   guarded, so the script is safe to re-run. LearningContent schema only.
-   ========================================================================== */
 
 USE VoltDB;
 GO

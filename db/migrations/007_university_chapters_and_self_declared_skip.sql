@@ -1,69 +1,3 @@
-/* ============================================================================
-   Migration 007 — a level as a CHAPTER, taught three ways, and skippable by the
-                   student's own word
-   ----------------------------------------------------------------------------
-   Everything in this script exists to support one sentence about how a university
-   course is actually taught:
-
-     A level is a chapter, and the chapter is taught three times over — from the
-     book, from the tutorial section, and from the lecture. They are the same
-     material said three ways, so finishing ANY ONE of them finishes the chapter.
-
-   ------------------------------------------------------------------------------
-   WHY THE EXISTING TABLES COULD NOT SAY THAT
-   ------------------------------------------------------------------------------
-   Progress was per lesson, and gating was "the next lesson opens when the previous
-   lesson's quiz is passed, in level order". Put three presentations of one chapter
-   into one level and that rule produces the wrong course: a student reading the
-   lecture notes would have to work through the book's lessons and the section's
-   lessons first, because they sort earlier. Three parallel paths would have become
-   one long queue through the same material three times.
-
-   Two things were missing:
-
-   1. A lesson had no way to say WHICH presentation it belongs to. → Lessons.ChapterSource
-   2. Nothing could say "this chapter is satisfied", as a fact separate from which
-      lessons happen to be ticked. → LearningContent.ChapterCompletions
-
-   With both, the gate becomes "the next lesson in MY SOURCE opens when the previous
-   one in my source is passed", and the chapter unlocks the next chapter.
-
-   ------------------------------------------------------------------------------
-   AND WHY A STUDENT MAY SIMPLY SAY THEY ARE DONE
-   ------------------------------------------------------------------------------
-   Tracks.AllowsSelfDeclaredSkip turns on an unverified skip: no quiz, no lessons,
-   the student's word.
-
-   That is deliberate, not a loophole. The learner this is for has already covered
-   the chapter in their own lectures, and possibly holds a grade in it. Making them
-   re-sit it — or pass a skip quiz on material they were examined on last term — is
-   a reason to close the app, not a reason to study. So they may say so, it is
-   recorded as UNVERIFIED (IsSelfDeclared = 1, CompletedVia = 'self'), and they can
-   undo it the moment the next chapter turns out to depend on something they missed.
-
-   It is OFF for the kids track, and that is equally deliberate: an eight-year-old
-   tapping "I already know this" is not a statement about what they know, and the
-   gamified ladder only works if its order is real.
-
-   ------------------------------------------------------------------------------
-   PARTS
-   ------------------------------------------------------------------------------
-   1. Tracks.UsesChapters, Tracks.AllowsSelfDeclaredSkip   the two policy flags,
-                                                           seeded per track
-   2. Lessons.ChapterSource                                book | section | lecture
-   3. LearningContent.ChapterCompletions                   one chapter, one row
-   4. Verification                                         what should now be true
-
-   Order and safety
-   * Each part is ONE transaction (XACT_ABORT ON): a failure rolls that part back.
-   * Every step is guarded, so the script is safe to re-run.
-   * Run with `sqlcmd -b` (or stop on the first error in SSMS).
-
-   Nothing here is destructive and nothing existing changes meaning: every current
-   row gets ChapterSource = NULL and every current track gets UsesChapters = 0, which
-   is exactly the behaviour those rows have today. Deploy with the application code
-   of this change; the old code ignores all three columns.
-   ========================================================================== */
 
 USE VoltDB;
 GO
@@ -71,19 +5,6 @@ GO
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 GO
-
-
-/* ============================================================================
-   Part 1 — the two policy flags on a track
-
-   Both default to 0, so an existing track behaves exactly as it does today and a
-   track added later has to opt in rather than inherit chapter semantics silently.
-
-   They are separate flags, and separate from LearnerType, because they answer three
-   different questions: who the track is for, whether its levels are chapters, and
-   whether its learners may skip on their own word. A professional or adult track
-   added later would be non-child without being chapter-shaped.
-   ========================================================================== */
 
 SET XACT_ABORT ON;
 BEGIN TRANSACTION;

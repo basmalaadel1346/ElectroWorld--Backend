@@ -1,39 +1,3 @@
-/* ============================================================================
-   Migration 013 — account type history, and what a type change does to enrolments
-   ----------------------------------------------------------------------------
-   Follow-up to 010. Three gaps the account-type review found:
-
-   1. Users.AccountTypeChanges — the audit trail. Until now an admin's change was
-      one log line: the database kept only the LAST setter and the time
-      (AccountTypeSetByUserId, AccountTypeChosenAt), so "who made this learner a
-      university student, from what, and why" could not be answered once the logs
-      rolled over. Every change — the learner's own first choice and Support's
-      override — now writes one row, in the SAME transaction as the change, so the
-      history can neither miss a change nor record one that did not happen.
-      An override must carry its reason (CK_AccountTypeChanges_Reason).
-
-      Accounts that already have a type get one row each (Part 2), dated when the
-      type was set. A row set by the learner is their SelfChoice; a row set by
-      somebody else is an AdminOverride whose previous type and reason were never
-      stored, and it says so in its Reason.
-
-   2. A type change now ends the "current" flag of every enrolment of the other
-      learner type, so the app shows the track chooser instead of opening the kids
-      ladder for a university student (or the reverse). The application does this
-      from now on; Part 3 does it once for the accounts that changed before this
-      script. Only IsCurrent changes: no enrolment, completion or progress row is
-      deleted, so switching back later loses nothing.
-
-   3. IX_Users_CreatedAt — the Platform admin's user list is newest first.
-
-   Order and safety
-   * Each part is ONE transaction (XACT_ABORT ON). Every step is guarded, so the
-     script is safe to re-run. Run with `sqlcmd -b`.
-   * Part 3 is the only statement that spans two schemas: it reads Users.Users and
-     updates LearningContent.LearnerEnrollments, because the fact that decides it
-     (the account type) and the row it changes live in different modules — the
-     same reason 006 spans two. It is DML only; no foreign key crosses modules.
-   ========================================================================== */
 
 USE VoltDB;
 GO
