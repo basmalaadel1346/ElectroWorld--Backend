@@ -1,21 +1,3 @@
-/* ============================================================================
-   004_GamificationSchema.sql — the Gamification schema, from nothing
-   ----------------------------------------------------------------------------
-   Sparks (the app's currency), streaks, streak freezes and the shop: the loop
-   that gets a child to open the app tomorrow. They play, they earn, they build
-   a habit, and they spend what they earned protecting it.
-
-   This script's only job is to stand up Gamification.* objects. It contains NO
-   DDL for any other module.
-
-   Cross-module references are plain columns with NO foreign key, by design —
-   the same convention Assessment uses:
-       LearnerWallets.UserId, SparkTransactions.UserId,
-       LearnerItems.UserId, LearnerBoosts.UserId   → Users.Users.Id
-
-   Safe to re-run: every object is created only if it is missing, and the seed
-   rows are matched on their stable Code.
-   ========================================================================== */
 
 USE VoltDB;
 GO
@@ -28,21 +10,13 @@ IF SCHEMA_ID(N'Gamification') IS NULL
     EXEC(N'CREATE SCHEMA Gamification');
 GO
 
-
-/* ============================================================================
-   LearnerWallets — one row per learner: what they hold and what they are
-   protecting. Created the first time they earn anything.
-   ========================================================================== */
-
 IF OBJECT_ID(N'Gamification.LearnerWallets') IS NULL
 BEGIN
     CREATE TABLE Gamification.LearnerWallets
     (
-        -- Cross-module, no FK (see header).
         UserId              UNIQUEIDENTIFIER    NOT NULL,
         SparksBalance       INT                 NOT NULL
             CONSTRAINT DF_LearnerWallets_SparksBalance DEFAULT (0),
-        -- Never goes down, so spending cannot erase a record.
         LifetimeSparks      INT                 NOT NULL
             CONSTRAINT DF_LearnerWallets_LifetimeSparks DEFAULT (0),
         CurrentStreakDays   INT                 NOT NULL

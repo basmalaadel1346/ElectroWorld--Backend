@@ -1,35 +1,3 @@
-/* ============================================================================
-   Migration 010 — account type, and the University admin
-   ----------------------------------------------------------------------------
-   The Users side of the university track (spec phase 1). Two changes:
-
-   1. Users.AccountType — Child | UniversityStudent, chosen ONCE at first login
-      and saved. Every later login enters as the same type; only Support or a
-      Platform admin can change it.
-
-      Until now the learner type lived on each ENROLMENT (006), so the same person
-      could pick "child" on one screen and "university student" on the next. The
-      product decision is now that it is a property of the account. Enrolments
-      keep their own LearnerType column (it records what a past enrolment was);
-      the account's type is what decides what the app offers from now on.
-
-      EXISTING USERS GET NULL, on purpose: the approved decision is that existing
-      students choose an account type at their first login after the update. A NULL
-      is what makes the app show the chooser. Nothing is inferred from their
-      enrolments — a parent account that once tried the kids track is not a child.
-
-   2. The UniversityAdmin role, and which university each one manages.
-      Platform admin = the existing 'Admin' role: everything, every university.
-      University admin = 'UniversityAdmin': faculties, years, departments,
-      subjects, references, import and publishing for their own university only.
-
-   Order and safety
-   * Each part is ONE transaction (XACT_ABORT ON). Every step is guarded, so the
-     script is safe to re-run. Run with `sqlcmd -b`.
-   * This script contains NO DDL for any other module. UniversityAdminAssignments.
-     UniversityId → LearningContent.Universities.Id is a plain column with no
-     foreign key, the convention every cross-module reference follows.
-   ========================================================================== */
 
 USE VoltDB;
 GO

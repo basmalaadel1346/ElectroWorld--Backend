@@ -1,26 +1,3 @@
-/* ============================================================================
-   Migration 009 — Gamification.GameSessions
-   ----------------------------------------------------------------------------
-   One row per game a learner plays: started, then finished or abandoned.
-
-   WHY
-   ---
-   The AI recommendations have always accepted game_history and practice_history,
-   and the game recommendation's prompt says "don't offer the game they just
-   played" — but nothing recorded a game, so both fields were always empty and
-   the rule was dead. This table is the producer. It lives in Gamification, not
-   in a module of its own, because a finished game pays Sparks through the same
-   idempotent ledger (SparkTransactions, ReferenceKey "game:{id}") as lessons and
-   quizzes do.
-
-   The score is the APP'S report — the game runs on the device. So nothing of
-   value hangs on it: Sparks are paid for finishing, within a daily cap and above
-   a minimum play time measured by the SERVER (StartedAt → FinishedAt).
-
-   Safe to re-run: every object is created only if it is missing.
-   This script contains NO DDL for any other module. UserId → Users.Users.Id is a
-   plain column with no foreign key, the convention every module follows.
-   ========================================================================== */
 
 USE VoltDB;
 GO

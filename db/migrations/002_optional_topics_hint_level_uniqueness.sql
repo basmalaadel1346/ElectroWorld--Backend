@@ -1,39 +1,4 @@
-/* ============================================================================
-   Migration 002 — optional question topics, one saved hint per level
-   ----------------------------------------------------------------------------
-   For databases built from an EARLIER version of 000_AssessmentSchema.sql. Run
-   it after 001. A database built from the current 000 already has all of this;
-   running the script on it is harmless (every step checks the current state
-   first).
 
-   Part 1 — a question may belong to no topic
-     Questions.TopicId and QuizAttemptQuestions.TopicId become NULLable. A
-     question with no topic is asked, graded and earns XP like any other; its
-     answers count toward no topic in UserTopicStats. Every existing row keeps
-     its topic.
-
-   Part 2 — each Hint-button level is saved once, whatever the language
-     UQ_QuestionHints_AttemptId_QuestionId_Language_Sequence is per language, so
-     two presses at the same moment (in two languages, or in one where the
-     second read the sequence after the first saved) could both store level 1
-     and use up the child's levels. The new filtered unique index
-     UQ_QuestionHints_AttemptId_QuestionId_AttemptNumber lets only one of them
-     keep the level; the application answers the other with 409.
-     Levels that race already duplicated are renumbered first, in the order the
-     hints were generated. The child saw every one of those hints, so none is
-     deleted.
-
-   Order and safety
-   * Each part is ONE batch and ONE transaction (XACT_ABORT ON): if any step
-     fails, that part rolls back entirely.
-   * ALTER COLUMN refuses a column an index or a foreign key depends on, so
-     those are dropped and re-created with the same names and definitions
-     inside the same transaction.
-   * Run with `sqlcmd -b` (or stop on the first error in SSMS).
-
-   Deploy together with the application code of this change: the old code maps
-   TopicId as NOT NULL and fails to read a question without a topic.
-   ========================================================================== */
 
 USE VoltDB;
 GO
