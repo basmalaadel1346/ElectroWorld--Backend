@@ -14,33 +14,6 @@ using Shared.Gamification;
 
 namespace AssessmentBL.Services
 {
-    /// <summary>
-    /// The placement test, served a few questions at a time.
-    ///
-    /// **The problem it solves.** The original test sampled every level — four
-    /// questions each. Three levels is twelve questions and fine; forty levels is a
-    /// hundred and sixty questions standing between a new learner and the app, which
-    /// in practice means nobody finishes it. Capping the old design would not have
-    /// helped either: a cap on an exhaustive sweep just truncates it somewhere
-    /// arbitrary.
-    ///
-    /// **What replaces it.** Levels are ordered and mastery is monotonic, so "the
-    /// first level not mastered" is a boundary — and a boundary is found by bisection
-    /// in about log₂(n) probes. Each probe is one stage: a few questions about one
-    /// level, graded before the next stage is served. Forty levels resolve in roughly
-    /// six stages, eighteen questions, whatever the learner's true level is. The rule
-    /// itself lives in <see cref="PlacementSearch"/>, pure and tested; this class is
-    /// the lifecycle around it.
-    ///
-    /// **Small curricula are untouched.** When the whole ladder fits inside the
-    /// budget the exhaustive sweep is still used: it makes no monotonicity assumption
-    /// and is strictly more accurate, so there is no reason to approximate something
-    /// affordable.
-    ///
-    /// **Placement is per track.** A university student taking Circuits 1 is bisected
-    /// inside Circuits 1's levels and placed there; taking Logic 1 as well places them
-    /// separately, with its own progress.
-    /// </summary>
     public sealed class AdaptivePlacementService : IAdaptivePlacementService
     {
         private const string AlreadyPlacedMessage =
@@ -144,8 +117,7 @@ namespace AssessmentBL.Services
                 return status;
             }
 
-            // Nothing to sample: tell the app to skip rather than show a test that
-            // cannot start.
+            
             var levels = await _placement.GetLevelsAsync(enrollment.TrackId, cancellationToken);
 
             if (levels.Count == 0)
@@ -208,8 +180,6 @@ namespace AssessmentBL.Services
             {
                 QuizId = quizId,
                 UserId = userId,
-                // Grows as stages are served. It must be > 0 at insert
-                // (CK_QuizAttempts_TotalQuestionsPositive), which the first stage guarantees.
                 TotalQuestionsAtAttempt = 0,
                 QuestionsAnsweredCount = 0,
                 CorrectAnswersCount = 0,
@@ -224,18 +194,16 @@ namespace AssessmentBL.Services
                 questionsPerStage: StageSize(levels.Count),
                 maxQuestions: _settings.EffectivePlacementMaxQuestions);
 
-            // Nothing can be asked at all — the probe map said otherwise a moment ago,
-            // so this is a race with an admin deactivating the last quiz. Placing at
-            // the first level is the honest answer.
             if (firstMove.ProbeRank is not int firstRank)
                 throw new BusinessRuleException(
                     "اختبار تحديد المستوى غير متاح حاليًا: لا توجد أسئلة تقييم مفعّلة للمستويات");
 
             _db.QuizAttempts.Add(attempt);
 
+            
             try
             {
-                await _db.SaveChangesAsync(cancellationToken);
+                await ServeStageAsync(attempt, levels, probes, firstRank, stageNumber: 1, cancellationToken);
             }
             catch (DbUpdateException ex) when (ex.IsUniqueViolationOf("UQ_QuizAttempts_OneInProgressPerUserQuiz"))
             {
@@ -250,8 +218,6 @@ namespace AssessmentBL.Services
                 return await DescribeCurrentStageAsync(
                     winner, enrollment.TrackId, resolved, CancellationToken.None);
             }
-
-            await ServeStageAsync(attempt, levels, probes, firstRank, stageNumber: 1, cancellationToken);
 
             return await DescribeCurrentStageAsync(attempt, enrollment.TrackId, resolved, cancellationToken);
         }
@@ -272,11 +238,7 @@ namespace AssessmentBL.Services
 
             var enrollment = await _enrollment.GetCurrentAsync(userId, cancellationToken);
 
-            // Filtered on the owner: another learner's attempt is reported exactly like
-            // one that does not exist, so a 404 never confirms that an id is real. Filtered
-            // on the quiz type as well: a lesson or level quiz attempt has no placement
-            // stages, and a COMPLETED one would otherwise fall into the "already finished"
-            // branch below and come back as 200 with an empty stage list.
+            
             var attempt = await _db.QuizAttempts
                 .FirstOrDefaultAsync(a => a.Id == attemptId
                     && a.UserId == userId
@@ -297,8 +259,6 @@ namespace AssessmentBL.Services
                 ?? throw new ConflictException(
                     $"المحاولة رقم {attemptId} ليس فيها مرحلة في انتظار إجابة");
 
-            // A repeat of a stage already graded is a double-tapped Send, not an error:
-            // answer it with the stage that is actually waiting.
             if (stageNumber < stage.StageNumber)
             {
                 _logger.LogInformation(
@@ -346,11 +306,7 @@ namespace AssessmentBL.Services
 
         // ───────────────────────────── serving a stage ─────────────────────────────
 
-        /// <summary>
-        /// Adds a stage and its questions to the attempt, freezing each question's
-        /// topic, type, answer key and Points exactly as a normal attempt does — so a
-        /// later edit to a question cannot change how an in-flight placement scored it.
-        /// </summary>
+        
         private async Task ServeStageAsync(
             QuizAttempt attempt,
             IReadOnlyList<LevelSummary> levels,
@@ -365,9 +321,6 @@ namespace AssessmentBL.Services
                 throw new BusinessRuleException(
                     $"المستوى رقم {level.Id} لا يحتوي على أسئلة تقييم مفعّلة");
 
-            // Rotated by the stage number so a retake after a reset is not the identical
-            // three questions, and rotated rather than randomised so a resumed attempt
-            // stays consistent with the one that was started.
             var questionIds = await _placement.SelectLevelQuestionIdsAsync(
                 quizId, StageSize(levels.Count), skip: stageNumber - 1, cancellationToken);
 
@@ -392,9 +345,7 @@ namespace AssessmentBL.Services
                 })
                 .ToListAsync(cancellationToken);
 
-            // A question whose correct option vanished between the probe map and now
-            // cannot be graded, so it is dropped rather than allowed to fail the
-            // snapshot's CK_QuizAttemptQuestions_EssayHasNoKey.
+            
             var usable = snapshots.Where(s => s.CorrectOptionId is not null).ToList();
 
             if (usable.Count == 0)
@@ -403,9 +354,9 @@ namespace AssessmentBL.Services
 
             foreach (var snapshot in usable)
             {
-                _db.QuizAttemptQuestions.Add(new QuizAttemptQuestion
+                
+                attempt.QuizAttemptQuestions.Add(new QuizAttemptQuestion
                 {
-                    QuizAttemptId = attempt.Id,
                     QuestionId = snapshot.Id,
                     TopicId = snapshot.TopicId,
                     Difficulty = snapshot.Difficulty,
@@ -417,7 +368,7 @@ namespace AssessmentBL.Services
 
             _db.UserPlacementStages.Add(new UserPlacementStage
             {
-                QuizAttemptId = attempt.Id,
+                QuizAttempt = attempt,
                 StageNumber = stageNumber,
                 LevelId = level.Id,
                 LevelRank = (short)rank,
@@ -439,9 +390,7 @@ namespace AssessmentBL.Services
             AnswerPlacementStageDto request,
             CancellationToken cancellationToken)
         {
-            // The stage's questions, with the key frozen when it was served. Identified
-            // by the level they belong to, because a stage probes exactly one level and
-            // a level is probed at most once per attempt.
+            
             var stageQuestions = await _db.QuizAttemptQuestions
                 .AsNoTracking()
                 .Where(aq => aq.QuizAttemptId == attempt.Id
@@ -525,13 +474,7 @@ namespace AssessmentBL.Services
             return ((short)score.CorrectAnswers, score.Mastered);
         }
 
-        /// <summary>
-        /// Every question of the stage must be answered, exactly once, and nothing else.
-        ///
-        /// A placement decision made from a partial stage would be wrong in a way the
-        /// learner cannot see, which is why a missing answer is a 400 naming the gaps
-        /// rather than a silently lower score.
-        /// </summary>
+        
         private static List<QuizAttemptAnswerDto> ValidateStageAnswers(
             AnswerPlacementStageDto request, IReadOnlySet<int> stageQuestionIds)
         {
@@ -562,13 +505,7 @@ namespace AssessmentBL.Services
             return answers.ToList();
         }
 
-        // ───────────────────────────── completing ─────────────────────────────
-
-        /// <summary>
-        /// Closes the attempt and writes the placement, its statistics, the lessons it
-        /// credits and the reward — in that order, and with the placement itself in the
-        /// same transaction as the score, because they are equally final.
-        /// </summary>
+        
         private async Task CompleteAsync(
             QuizAttempt attempt,
             IReadOnlyList<LevelSummary> levels,
@@ -600,9 +537,7 @@ namespace AssessmentBL.Services
             attempt.ScorePercentage = AttemptScoring.ScorePercentage(scored, wrongQuestionIds);
             attempt.Status = QuizAttemptStatuses.Completed;
             attempt.CompletedAt = _clock.UtcNow;
-            // CK_QuizAttempts_CompletedRequiresAllAnswered: a completed attempt has
-            // answered everything it asked. Adaptive placement asks only what it served,
-            // so the two are equal by construction — asserted here rather than assumed.
+            
             attempt.QuestionsAnsweredCount = attempt.TotalQuestionsAtAttempt;
 
             _db.UserPlacements.Add(new UserPlacement
@@ -642,16 +577,7 @@ namespace AssessmentBL.Services
             await AwardAsync(attempt.UserId, attempt.Id);
         }
 
-        /// <summary>
-        /// Credits the lessons of every level the learner was SHOWN to have mastered.
-        ///
-        /// "Shown", not "assumed": only levels the bisection actually probed and passed
-        /// are credited. A level it skipped over is one nobody checked, and marking its
-        /// lessons complete would tell the child they had finished work they never saw.
-        /// That is the one place the monotonicity assumption is deliberately not
-        /// extended — it is good enough to choose a starting level, not good enough to
-        /// write off lessons.
-        /// </summary>
+        
         private async Task CreditMasteredLessonsAsync(
             Guid userId, long attemptId, int placedRank, CancellationToken cancellationToken)
         {
@@ -676,9 +602,6 @@ namespace AssessmentBL.Services
                     .Select(l => l.Id)
                     .ToList();
 
-                // The chapter rows come first: on a university track they are what unlocks
-                // the next chapter, and a learner who has just been placed should not see a
-                // locked course while the lesson credits are still being written.
                 await CreditMasteredChaptersAsync(userId, masteredLevelIds, cancellationToken);
 
                 if (lessonIds.Count == 0)
@@ -695,21 +618,7 @@ namespace AssessmentBL.Services
             }
         }
 
-        /// <summary>
-        /// Records every mastered level as a completed chapter.
-        ///
-        /// A no-op on a track without chapters — the row is harmless there, but nothing
-        /// reads it, and writing one per level on a child's placement would fill the
-        /// table with facts about a concept that does not apply to them. So the rows are
-        /// written unconditionally and the ONE thing that makes them meaningful is the
-        /// track's UsesChapters flag, which the chapter map and the lesson gate both
-        /// check before believing them.
-        ///
-        /// <c>placement</c> rather than a source name, because that is the truth: nobody
-        /// read the book, the section or the lecture. The chapter map shows it, so a
-        /// student can tell a chapter they were placed above from one they worked
-        /// through.
-        /// </summary>
+        
         private async Task CreditMasteredChaptersAsync(
             Guid userId, IReadOnlyCollection<int> masteredLevelIds, CancellationToken cancellationToken)
         {
@@ -822,14 +731,6 @@ namespace AssessmentBL.Services
                 Language = language
             };
 
-        /// <summary>
-        /// A stored placement, as the app renders it: the placed level, and the levels
-        /// the test actually probed with what each one showed.
-        ///
-        /// Unlike the exhaustive test's breakdown this lists only PROBED levels plus the
-        /// placed one. Listing all forty with zeros would suggest the learner failed
-        /// thirty-nine levels, when the truth is that the search never asked.
-        /// </summary>
         public async Task<PlacementResultDto?> DescribeAsync(
             long attemptId, CancellationToken cancellationToken = default)
         {
@@ -876,9 +777,7 @@ namespace AssessmentBL.Services
                 })
                 .ToList();
 
-            // The placed level belongs in the list even when the search never probed it
-            // — it is the one the app is about to open, and its absence would read as an
-            // omission rather than as "we did not need to ask".
+            
             if (breakdown.All(b => b.LevelId != stored.PlacedLevelId) && placedLevel is not null)
                 breakdown.Add(new PlacementLevelResultDto
                 {
@@ -940,15 +839,6 @@ namespace AssessmentBL.Services
 
         // ───────────────────────────── plumbing ─────────────────────────────
 
-        /// <summary>
-        /// Questions the next stage will ask.
-        ///
-        /// One rule for every curriculum size. Keeping a second, exhaustive path for
-        /// small ladders was tempting — it makes no monotonicity assumption — but
-        /// bisection is CHEAPER there too (three levels resolve in two stages, not
-        /// three), and one placement implementation that is always exercised beats two
-        /// where the rare one rots.
-        /// </summary>
         private int StageSize(int levelCount) =>
             PlacementSearch.StageSize(
                 levelCount,
