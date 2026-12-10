@@ -33,7 +33,11 @@ public sealed class DriveImportTests : IDisposable
     public DriveImportTests(TestDatabase db)
     {
         if (!string.IsNullOrWhiteSpace(db.ConnectionString))
-            _app = new VoltApp(db.ConnectionString, services: services =>
+            // appsettings.json ships GoogleDrive:Enabled = false (no service account in dev);
+            // without this every connect is refused as "not configured" before any check.
+            _app = new VoltApp(db.ConnectionString,
+                settings: new Dictionary<string, string?> { ["GoogleDrive:Enabled"] = "true" },
+                services: services =>
             {
                 services.RemoveAll<IDriveClient>();
                 services.AddSingleton<IDriveClient>(_drive);

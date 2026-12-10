@@ -3,11 +3,11 @@
 USE [master];
 GO
 
-IF DB_ID(N'LambaDB') IS NULL
-    CREATE DATABASE [LambaDB] COLLATE SQL_Latin1_General_CP1_CI_AS;
+IF DB_ID(N'VoltDB') IS NULL
+    CREATE DATABASE [VoltDB] COLLATE SQL_Latin1_General_CP1_CI_AS;
 GO
 
-USE [LambaDB];
+USE [VoltDB];
 GO
 
 SET ANSI_NULLS ON;
@@ -17,7 +17,7 @@ GO
 
 IF EXISTS (SELECT 1 FROM sys.tables WHERE SCHEMA_NAME(schema_id) IN (N'Users', N'LearningContent', N'Assessment', N'Gamification', N'Tutoring'))
 BEGIN
-    RAISERROR(N'LambaDB already has tables in Users, LearningContent, Assessment, Gamification, Tutoring. These scripts build an empty database from scratch; upgrade an existing one with db/migrations. Nothing was changed.', 16, 1);
+    RAISERROR(N'VoltDB already has tables in Users, LearningContent, Assessment, Gamification, Tutoring. These scripts build an empty database from scratch; upgrade an existing one with db/migrations. Nothing was changed.', 16, 1);
     SET NOEXEC ON;
 END
 GO

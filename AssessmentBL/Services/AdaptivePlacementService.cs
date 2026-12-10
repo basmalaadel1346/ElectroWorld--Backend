@@ -273,9 +273,14 @@ namespace AssessmentBL.Services
             var enrollment = await _enrollment.GetCurrentAsync(userId, cancellationToken);
 
             // Filtered on the owner: another learner's attempt is reported exactly like
-            // one that does not exist, so a 404 never confirms that an id is real.
+            // one that does not exist, so a 404 never confirms that an id is real. Filtered
+            // on the quiz type as well: a lesson or level quiz attempt has no placement
+            // stages, and a COMPLETED one would otherwise fall into the "already finished"
+            // branch below and come back as 200 with an empty stage list.
             var attempt = await _db.QuizAttempts
-                .FirstOrDefaultAsync(a => a.Id == attemptId && a.UserId == userId, cancellationToken)
+                .FirstOrDefaultAsync(a => a.Id == attemptId
+                    && a.UserId == userId
+                    && a.Quiz.QuizType == QuizTypes.Placement, cancellationToken)
                 ?? throw new KeyNotFoundException($"المحاولة رقم {attemptId} غير موجودة");
 
             if (attempt.Status == QuizAttemptStatuses.Completed)
