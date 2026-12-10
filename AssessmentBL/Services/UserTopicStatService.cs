@@ -226,20 +226,33 @@ namespace AssessmentBL.Services
             CancellationToken cancellationToken)
         {
             // Only wrong answers are stored, so "correct" is "no mistake row".
-            return await _db.QuizAttemptQuestions
-                .AsNoTracking()
-                .Where(aq => aq.QuizAttempt.UserId == userId
-                          && aq.QuizAttempt.Status == QuizAttemptStatuses.Completed
-                          && aq.QuestionType != QuestionTypes.Essay
-                          && aq.TopicId == null)
-                .GroupBy(aq => aq.Difficulty)
-                .Select(g => new UncategorizedCount
+            //
+            // One statement, LEFT JOIN, counted by SQL Server: the grouped query
+            // this replaces asked EF for COUNT(CASE WHEN NOT EXISTS (...)) and for a
+            // correlated MAX, and SQL Server refuses an aggregate whose argument
+            // contains a subquery (error 130). That took the whole progress map down
+            // for every child, one with no attempts at all included.
+            //
+            // The LEFT JOIN cannot multiply a row: QuizAttemptMistakes is UNIQUE on
+            // (QuizAttemptId, QuestionId), so COUNT() is still the number of answers.
+            return await (
+                from aq in _db.QuizAttemptQuestions.AsNoTracking()
+                join a in _db.QuizAttempts on aq.QuizAttemptId equals a.Id
+                where a.UserId == userId
+                   && a.Status == QuizAttemptStatuses.Completed
+                   && aq.QuestionType != QuestionTypes.Essay
+                   && aq.TopicId == null
+                join m in _db.QuizAttemptMistakes
+                    on new { aq.QuizAttemptId, aq.QuestionId }
+                    equals new { m.QuizAttemptId, m.QuestionId } into mistakes
+                from m in mistakes.DefaultIfEmpty()
+                group new { aq, a, m } by aq.Difficulty into g
+                select new UncategorizedCount
                 {
                     Difficulty = g.Key,
                     Answered = g.Count(),
-                    Correct = g.Count(aq => !_db.QuizAttemptMistakes.Any(
-                        m => m.QuizAttemptId == aq.QuizAttemptId && m.QuestionId == aq.QuestionId)),
-                    LastPracticedAt = g.Max(aq => aq.QuizAttempt.CompletedAt) ?? DateTime.MinValue
+                    Correct = g.Count(x => x.m == null),
+                    LastPracticedAt = g.Max(x => x.a.CompletedAt) ?? DateTime.MinValue
                 })
                 .ToListAsync(cancellationToken);
         }
