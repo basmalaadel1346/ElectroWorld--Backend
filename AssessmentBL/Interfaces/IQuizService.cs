@@ -18,9 +18,13 @@ namespace AssessmentBL.Interfaces
         /// Child-facing: the active LessonQuiz of a published lesson, as a summary
         /// (title, question count, points). The questions themselves come from
         /// POST /api/quiz-attempts, which is the only place they are frozen.
+        ///
+        /// 404 when the lesson is unpublished or missing, 403 when it is locked for this
+        /// learner — the same padlock GET /api/content/lessons/{id} answers with.
         /// </summary>
         Task<LessonQuizResponseDto> GetForLessonAsync(
             int lessonId,
+            LessonGateActor actor,
             string? language = null,
             CancellationToken cancellationToken = default);
 

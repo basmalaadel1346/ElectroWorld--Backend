@@ -210,8 +210,9 @@ public sealed class KnownLimitsContentTests : IDisposable
         Assert.Equal("Unavailable", newcomerSkip.GetProperty("status").GetString());
         Assert.Equal("NoPublishedLessons", newcomerSkip.GetProperty("unavailableReason").GetString());
 
-        // The quiz HEADER is cached for every learner, so it follows the lesson's own
-        // publication only; starting the quiz (above) is what applies the learner's rule.
+        // The quiz HEADER follows the lesson's own publication and the learner's padlock:
+        // this lesson's predecessor has no quiz, so it counts as passed and the header is
+        // served — while starting the quiz (above) is what applies the chapter rule.
         Assert.Equal(HttpStatusCode.OK, (await newcomer.GetAsync($"/api/quizzes/for-lesson/{second}")).Status);
 
         // ---- the starter: chapter 1 is still theirs, whole

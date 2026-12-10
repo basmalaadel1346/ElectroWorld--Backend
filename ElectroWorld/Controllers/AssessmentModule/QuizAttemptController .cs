@@ -2,6 +2,7 @@ using AssessmentBL.DTOs.QuizAttempt;
 using AssessmentBL.Interfaces;
 using ElectroWorld.Swagger;
 using Shared.Common.Api;
+using Shared.Content;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Shared.Users;
@@ -92,14 +93,20 @@ public class QuizAttemptController : ControllerBase
     /// rather than silently handed a shorter quiz.
     ///
     /// A previousAttemptId that is not the caller's own is a 404, like a missing one.
+    ///
+    /// A lesson whose quiz is still locked is a 403, with the message
+    /// GET /api/content/lessons/{id} gives: the previous lesson's quiz must be passed
+    /// first. Retries are gated the same way.
     /// </remarks>
     [HttpPost]
     [ProducesResponseType(typeof(QuizAttemptResponseDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
     [SwaggerExample(400, @"{""success"":false,""message"":""الاختبار رقم 15 لا يحتوي على أسئلة مفعّلة"",""data"":null,""code"":""Validation""}")]
+    [SwaggerExample(403, @"{""success"":false,""message"":""لازم تنجح في اختبار الدرس اللي قبله الأول عشان تفتح الدرس ده."",""data"":null,""code"":""Forbidden""}")]
     [SwaggerExample(401, ApiResponseExamples.Unauthorized)]
     public async Task<ActionResult<QuizAttemptResponseDto>> Start(
         [FromQuery] int quizId,
@@ -107,9 +114,14 @@ public class QuizAttemptController : ControllerBase
         [FromQuery] string? language,
         CancellationToken ct)
     {
-        var userId = User.GetUserId();
+        // The actor carries the caller and whether the lesson ladder applies to them; a
+        // locked lesson's quiz is refused here with the same 403 the reading screen gives.
         var attempt = await _quizAttemptService.StartAsync(
-            quizId, userId, previousAttemptId, Request.ResolveContentLanguage(language), ct);
+            quizId,
+            LessonGateActor.From(User, User.GetUserId()),
+            previousAttemptId,
+            Request.ResolveContentLanguage(language),
+            ct);
         return CreatedAtAction(nameof(GetById), new { attemptId = attempt.AttemptId }, attempt);
     }
 

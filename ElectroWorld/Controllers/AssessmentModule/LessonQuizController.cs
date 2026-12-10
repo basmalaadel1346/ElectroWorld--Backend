@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OutputCaching;
 using Shared.Common.Api;
+using Shared.Content;
+using Shared.Users;
 
 namespace ElectroWorld.Api.Controllers;
 
@@ -38,12 +40,20 @@ public class LessonQuizController : ControllerBase
     ///
     /// 404 when the lesson is unpublished, missing, or has no active quiz — a
     /// lesson a child cannot see is reported exactly like one that does not exist.
+    ///
+    /// 403 when the lesson is LOCKED for this learner, with the same message
+    /// GET /api/content/lessons/{id} returns: the next lesson opens only after the
+    /// previous lesson's quiz is passed. Hide the "start the quiz" card on it.
     /// </remarks>
     [HttpGet("for-lesson/{lessonId:int}")]
-    [OutputCache(PolicyName = ResponseCachingPolicies.PublicContent)]
+    // Per learner, not PublicContent: the answer now includes this learner's padlock, so it
+    // must never be served to anyone else (ResponseCachingPolicies explains the rule).
+    [OutputCache(PolicyName = ResponseCachingPolicies.PerLearner)]
     [ProducesResponseType(typeof(LessonQuizResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    [SwaggerExample(403, @"{""success"":false,""message"":""لازم تنجح في اختبار الدرس اللي قبله الأول عشان تفتح الدرس ده."",""data"":null,""code"":""Forbidden""}")]
     [SwaggerExample(200, @"{
       ""quizId"": 15,
       ""lessonId"": 5,
@@ -60,7 +70,8 @@ public class LessonQuizController : ControllerBase
         [FromQuery] string? language,
         CancellationToken ct)
     {
-        var quiz = await _quizService.GetForLessonAsync(lessonId, Request.ResolveContentLanguage(language), ct);
+        var quiz = await _quizService.GetForLessonAsync(
+            lessonId, LessonGateActor.From(User, User.GetUserId()), Request.ResolveContentLanguage(language), ct);
         return Ok(quiz);
     }
 

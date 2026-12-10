@@ -13,7 +13,7 @@ public sealed class GamificationSettings
     /// <summary>Sparks for finishing a lesson.</summary>
     public int LessonCompletedSparks { get; set; } = 5;
 
-    /// <summary>Sparks for submitting any quiz attempt.</summary>
+    /// <summary>Sparks for the first pass of a quiz. A failed attempt and a repeat pay nothing.</summary>
     public int QuizCompletedSparks { get; set; } = 5;
 
     /// <summary>Extra Sparks for a quiz answered with no mistakes at all.</summary>

@@ -163,7 +163,10 @@ namespace AssessmentBL.Services
 
             // The attempt engine owns the rules for starting: it resumes an open
             // challenge rather than creating a second one, and samples the level.
-            return await _attempts.StartAsync(quizId, userId, previousAttemptId: null, language, cancellationToken);
+            // A skip quiz belongs to a level, never to a lesson, so the lesson padlock has
+            // nothing to say here — the skip rules above already decided who may try.
+            return await _attempts.StartAsync(
+                quizId, LessonGateActor.Internal(userId), previousAttemptId: null, language, cancellationToken);
         }
     }
 }

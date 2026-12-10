@@ -144,7 +144,13 @@ public sealed class LearningRewardsService : ILearningRewards
         var lines = new List<RewardLine>();
         var earned = 0;
 
-        foreach (var (reason, sparks) in EarningsFor(activity))
+        // An activity that is worth no Sparks still reaches here: it keeps the streak alive,
+        // which is why it is reported at all. Only the earning lines are skipped.
+        var earnings = activity.EarnsSparks
+            ? EarningsFor(activity)
+            : Enumerable.Empty<(string Reason, int Sparks)>();
+
+        foreach (var (reason, sparks) in earnings)
         {
             if (sparks <= 0)
                 continue;

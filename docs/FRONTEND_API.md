@@ -122,6 +122,9 @@ level's `order` then the lesson's.
 
 - Idempotent. A second call returns the original `completedAt`, `sparksEarned: 0`
   and the current balance, so a retry is safe.
+- `403` means the lesson is **locked** for this learner: the previous lesson's quiz
+  has not been passed yet. Nothing is recorded, no Sparks are paid, and the next
+  lesson stays shut. The message is the same one step 6 returns.
 - The reward bar redraws from this payload; no second call needed.
 
 ## Step 8. The quiz card
@@ -135,6 +138,8 @@ level's `order` then the lesson's.
 
 - A **summary, not the questions**: those arrive from step 9.
 - `404` means the lesson has no active quiz: hide the card.
+- `403` means the lesson is locked for this learner (same message as step 6): hide the
+  card too, and send them back to the previous lesson's quiz.
 - `totalPoints` is what a perfect attempt is worth; show it on the card.
 
 ## Step 9. Start the attempt
@@ -187,6 +192,10 @@ listing the unanswered questions.
   `earnedPoints` grows and `pendingPoints` shrinks as grades land.
 - `hintsStatus: "Pending"` means the AI is still writing hints for the wrong answers.
 - The request does not wait for the AI, so a normal client timeout is right.
+- `rewards.sparksEarned` is `0` unless this is the **first pass** of the quiz: a failed
+  attempt, and a repeat of a quiz already passed, pay nothing and leave the balance
+  unchanged (`sparksBalance` is still the real balance). `scorePercentage` is the real
+  score either way — the reward bar just shows nothing.
 
 ## Step 11. Read the result again
 

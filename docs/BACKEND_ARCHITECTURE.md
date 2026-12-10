@@ -1224,8 +1224,8 @@ The learning catalogue: `ContentBL`, `ContentDA`, exposed by `ElectroWorld/Contr
      - `isPublished: false` → `LessonPublishing.Withdraw`: `Status = Draft` if it was never published, otherwise **`Hidden`**; `IsPublished = false`.
   2. It commits and returns the lesson summary with `status` and `publishedAt`. After a withdrawal, `affectedLearners` says how many learners have progress in the lesson.
   3. **Bulk publish** (`PublishLevelAsync`): the chapter must be in scope (404 `"المستوى غير موجود"` otherwise, exactly like the single publish); a `referenceId` must be one the chapter's subject uses (400 otherwise, rather than "0 published"). Every **Draft** lesson of the chapter (or of that reference), in `SortOrder`, goes through `LessonPublishing.Publish`, in **one save** — the chapter goes live as a whole or not at all. **Hidden lessons stay hidden**: they were withdrawn on purpose, and a bulk publish must not quietly undo that. The answer is `{ levelId, referenceId, publishedCount, publishedLessonIds, hiddenLessonsLeft }`; calling it again publishes nothing new (`publishedCount: 0`).
-  4. When a learner asks for a lesson's quiz, `QuizService.GetForLessonAsync` calls the Shared contract `ILessonAvailability.IsPublishedAsync(lessonId)`, implemented by `ContentBL.Services.LessonAvailabilityService`. It returns `null` if the lesson doesn't exist, otherwise whether the lesson's **content is published** (`LearnerVisibility.PublishedContent`: the lesson, its subject, university and reference — not the chapter's archive state, because this header is output-cached for every learner). Anything other than `true` throws `KeyNotFoundException`, which gives 404.
-  5. When an attempt is started, `QuizAttemptService.StartAsync` loads the quiz. If it has a `LessonId`, the lesson must be **visible to this learner** (`ILessonAvailability.IsVisibleToAsync(lessonId, userId)`: published content, and in an archived chapter only for a learner who started it); otherwise it throws `KeyNotFoundException`, which gives 404. This runs before the placement, first-attempt and retry branches, so retries are gated too.
+  4. When a learner asks for a lesson's quiz, `QuizService.GetForLessonAsync` calls the Shared contract `ILessonAvailability.IsPublishedAsync(lessonId)`, implemented by `ContentBL.Services.LessonAvailabilityService`. It returns `null` if the lesson doesn't exist, otherwise whether the lesson's **content is published** (`LearnerVisibility.PublishedContent`: the lesson, its subject, university and reference — not the chapter's archive state, because this header is cached per learner). Anything other than `true` throws `KeyNotFoundException`, which gives 404.
+  5. When an attempt is started, `QuizAttemptService.StartAsync` loads the quiz. If it has a `LessonId`, the lesson must be **visible to this learner** (`ILessonAvailability.IsVisibleToAsync(lessonId, userId)`: published content, and in an archived chapter only for a learner who started it); otherwise it throws `KeyNotFoundException`, which gives 404. This runs before the placement, first-attempt and retry branches, so retries are gated too. Then the lesson's **padlock**: `Shared.Content.ILessonUnlockGate` (implemented in ContentBL over `LearningProgressService.GetLessonAccessAsync`, so it is the same rule `GET /api/content/levels/{levelId}/access` reports) refuses a lesson that is still locked with `403` and the message the reading screen shows. `GET /api/quizzes/for-lesson/{lessonId}` asks the same gate — which is why that header is cached per learner — and `POST /api/content/lessons/{id}/progress` applies it before it records anything.
   6. Quiz selection and attempt rules after the gate are described in the Assessment flows.
 - **Business rules:**
   - **Three states.** Draft (never published, deletable), Published (visible), Hidden (was published, withdrawn, hidden like a draft, never deletable). Hiding a lesson hides its quiz too, and every learner's progress in it is kept.
@@ -3341,14 +3341,14 @@ Projects `GamificationBL` / `GamificationDA`, schema `Gamification`. Reached fro
 | Activity | Sparks | Setting |
 |---|---|---|
 | Lesson completed | 5 | `Gamification:LessonCompletedSparks` |
-| Quiz attempt submitted | 5 | `Gamification:QuizCompletedSparks` |
+| Quiz attempt **passed** (first pass of that quiz only) | 5 | `Gamification:QuizCompletedSparks` |
 | …with no wrong answers (bonus) | +10 | `Gamification:PerfectScoreBonusSparks` |
 | Placement test finished | 20 | `Gamification:PlacementCompletedSparks` |
 | Level-skip challenge passed | 25 | `Gamification:LevelSkipPassedSparks` |
 | 7-day streak reward box | 50 | `Gamification:StreakMilestoneDays` / `…Sparks` |
 | Game finished (at least 20 s of play, at most 10 paid games a day) | 3 | `Gamification:GameCompletedSparks` (see [Game sessions](#game-sessions-start-finish-history)) |
 
-**Every award is idempotent**, and enforced as such rather than checked. `Gamification.SparkTransactions` has a filtered unique index on `(UserId, Reason, ReferenceKey)`, with the reference key identifying the thing that was finished (`attempt:42`, `lesson:5`, `game:812`). A replayed submit, a retried request or two instances racing all try to write the same row; exactly one wins and the rest are recognised as duplicates. A replayed activity does not advance the streak either: submitting the same attempt twice is not two days of learning, so the duplicate check runs **before** the wallet is touched.
+**Every award is idempotent**, and enforced as such rather than checked. `Gamification.SparkTransactions` has a filtered unique index on `(UserId, Reason, ReferenceKey)`, with the reference key identifying the thing that was finished (`quiz:106` for a quiz's first pass, `attempt:42` for a level-skip run, `lesson:5`, `game:812`). A quiz keyed on the quiz rather than on the attempt is what makes a retry worth nothing; an attempt that did not pass is reported with `EarnsSparks: false`, so it extends the streak and pays no Sparks. A replayed submit, a retried request or two instances racing all try to write the same row; exactly one wins and the rest are recognised as duplicates. A replayed activity does not advance the streak either: submitting the same attempt twice is not two days of learning, so the duplicate check runs **before** the wallet is touched.
 
 **A reward can never fail what earned it.** `RecordActivityAsync` catches everything and reports `RewardOutcome.None`; the callers (`QuizAttemptService.AwardSubmissionRewardsAsync`, `LearningProgressService.GrantLessonRewardAsync`) wrap it again. The lesson or quiz result is already committed, and a gamification hiccup must not turn it into an error the child sees.
 
@@ -3689,13 +3689,13 @@ ASP.NET Core output caching, applied **per endpoint** and never globally (`Elect
 
 | Policy | Duration | Varies by | Applied to |
 |---|---|---|---|
-| `PublicContent` | 60 s | `Accept-Language`; query `language`, `levelId`, `lessonId`, `isActive`, `pageNumber`, `pageSize`, `quizType` | Levels list and detail, `GET /api/quizzes/for-lesson/{id}`, `GET /api/quizzes/for-level/{id}` |
-| `PerLearner` | 15 s | `Authorization`, `Accept-Language`, query `language` | `GET /api/gamification/me`, `GET /api/gamification/shop` |
+| `PublicContent` | 60 s | `Accept-Language`; query `language`, `levelId`, `lessonId`, `isActive`, `pageNumber`, `pageSize`, `quizType` | Levels list and detail, `GET /api/quizzes/for-level/{id}` |
+| `PerLearner` | 15 s | `Authorization`, `Accept-Language`, query `language` | `GET /api/gamification/me`, `GET /api/gamification/shop`, `GET /api/quizzes/for-lesson/{id}` |
 
 Two rules make this safe:
 
 - **`UseOutputCache()` runs after `UseAuthentication()`**, so a cached body can never be served to a request that was not entitled to it.
-- **Only responses that are the same for everyone are cached publicly.** Anything that depends on who is asking — attempts, results, the progress map, placement — is not cached at all. A cache keyed on the URL alone would serve one child another child's answers, which is why these policies are opt-in per endpoint rather than a default with exceptions. That is also why the publicly cached level list and level detail use the **shared** learner view (`LearnerVisibility.VisibleToLearners`): they leave every archived chapter out for everyone, even for a learner who started one, while the per-learner reads (chapter map, lesson lists, lesson detail) show that learner their started archived chapters ([Learner visibility](#learner-visibility-one-definition)). The cached lesson-quiz header checks only that the lesson's content is published (`ILessonAvailability.IsPublishedAsync`); starting the quiz is then checked for the learner.
+- **Only responses that are the same for everyone are cached publicly.** Anything that depends on who is asking — attempts, results, the progress map, placement — is not cached at all. A cache keyed on the URL alone would serve one child another child's answers, which is why these policies are opt-in per endpoint rather than a default with exceptions. That is also why the publicly cached level list and level detail use the **shared** learner view (`LearnerVisibility.VisibleToLearners`): they leave every archived chapter out for everyone, even for a learner who started one, while the per-learner reads (chapter map, lesson lists, lesson detail) show that learner their started archived chapters ([Learner visibility](#learner-visibility-one-definition)). The lesson-quiz header is cached **per learner**, because it answers with that learner's padlock (`ILessonUnlockGate`) as well as the lesson's own publication (`ILessonAvailability.IsPublishedAsync`).
 
 The cost is that an admin's catalogue edit can take up to a minute to appear. That is the deliberate trade for reads that are identical for everyone and get hit by a whole class opening the app at once.
 
@@ -3865,7 +3865,7 @@ Section `Gamification` (`GamificationBL/GamificationSettings`) is optional; ever
 | Key | Default | Clamp | Effect |
 |---|---|---|---|
 | `LessonCompletedSparks` | 5 | 0…10000 | Sparks for finishing a lesson |
-| `QuizCompletedSparks` | 5 | 0…10000 | Sparks for submitting any quiz attempt |
+| `QuizCompletedSparks` | 5 | 0…10000 | Sparks for the first pass of a quiz; a failed attempt and a repeat pay nothing |
 | `PerfectScoreBonusSparks` | 10 | 0…10000 | Extra Sparks for an attempt with no wrong answers (only when it had auto-graded questions) |
 | `PlacementCompletedSparks` | 20 | 0…10000 | Sparks for finishing the placement test |
 | `LevelSkipPassedSparks` | 25 | 0…10000 | Sparks for passing a level-skip challenge |

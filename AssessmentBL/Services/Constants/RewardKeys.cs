@@ -9,6 +9,12 @@ namespace AssessmentBL.Services.Constants
     {
         public static string Attempt(long attemptId) => $"attempt:{attemptId}";
 
+        /// <summary>
+        /// One quiz, once: the first PASS of it. Keyed on the quiz rather than on the attempt,
+        /// so a retry — or a second pass months later — cannot pay again.
+        /// </summary>
+        public static string Quiz(int quizId) => $"quiz:{quizId}";
+
         public static string Lesson(int lessonId) => $"lesson:{lessonId}";
     }
 }

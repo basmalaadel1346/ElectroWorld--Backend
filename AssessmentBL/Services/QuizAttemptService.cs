@@ -35,6 +35,7 @@ namespace AssessmentBL.Services
         private readonly ILearnerProfile _learners;
         private readonly ILessonAvailability _lessons;
         private readonly ILessonProgressWriter _lessonProgress;
+        private readonly ILessonUnlockGate _lessonLocks;
         private readonly IChapterProgress _chapters;
         private readonly PlacementEngine _placement;
         private readonly IAdaptivePlacementService _adaptivePlacement;
@@ -56,6 +57,7 @@ namespace AssessmentBL.Services
             ILearnerProfile learners,
             ILessonAvailability lessons,
             ILessonProgressWriter lessonProgress,
+            ILessonUnlockGate lessonLocks,
             IChapterProgress chapters,
             PlacementEngine placement,
             IAdaptivePlacementService adaptivePlacement,
@@ -76,6 +78,7 @@ namespace AssessmentBL.Services
             _learners = learners;
             _lessons = lessons;
             _lessonProgress = lessonProgress;
+            _lessonLocks = lessonLocks;
             _chapters = chapters;
             _placement = placement;
             _adaptivePlacement = adaptivePlacement;
@@ -90,11 +93,12 @@ namespace AssessmentBL.Services
 
         public async Task<QuizAttemptResponseDto> StartAsync(
             int quizId,
-            Guid userId,
+            LessonGateActor actor,
             long? previousAttemptId = null,
             string? language = null,
             CancellationToken cancellationToken = default)
         {
+            var userId = actor.UserId;
             var resolvedLanguage = ContentLanguages.Normalize(language);
 
             var quiz = await _db.Quizzes
@@ -113,6 +117,18 @@ namespace AssessmentBL.Services
             if (quiz.LessonId is int lessonId
                 && !await _lessons.IsVisibleToAsync(lessonId, userId, cancellationToken))
                 throw new KeyNotFoundException($"الاختبار رقم {quizId} غير متاح");
+
+            // The lesson's padlock, the same answer GET /api/content/lessons/{id} gives with a
+            // 403. Without it the lock lived only on the reading screen: a locked lesson's quiz
+            // could be started, submitted and paid, and the completion it records would open the
+            // next lesson. This runs before the retry branch, so a retry is gated too.
+            if (quiz.LessonId is int gatedLessonId)
+            {
+                var lessonLock = await _lessonLocks.CheckAsync(actor, gatedLessonId, cancellationToken);
+
+                if (!lessonLock.IsUnlocked)
+                    throw new ForbiddenException(lessonLock.Message);
+            }
 
             // The placement test is adaptive now: it is served and graded a few
             // questions at a time, so it cannot go through the all-at-once attempt
@@ -796,15 +812,30 @@ namespace AssessmentBL.Services
                     _ => LearningActivityKind.QuizCompleted
                 };
 
+                // Sparks pay for the FIRST PASS of a quiz — never for a failed attempt, and
+                // never twice for the same quiz. The key is the quiz, not the attempt, so a
+                // retry (or a later second pass) finds the same SparkTransactions row and is
+                // worth nothing; a failed attempt is still reported — it keeps the streak
+                // alive — but with EarnsSparks: false.
+                //
+                // The pass mark is the one the lesson padlock uses, so "paid" and "unlocked"
+                // are the same question answered once. A skip challenge has already passed by
+                // the time it is paid, and keeps its own attempt key.
+                var passed = kind == LearningActivityKind.LevelSkipPassed
+                          || graded.ScorePercentage >= _settings.EffectiveLessonQuizPassPercentage;
+
                 return await _rewards.RecordActivityAsync(
                     new LearningActivity(
                         graded.UserId,
                         kind,
-                        RewardKeys.Attempt(graded.AttemptId),
+                        kind == LearningActivityKind.LevelSkipPassed
+                            ? RewardKeys.Attempt(graded.AttemptId)
+                            : RewardKeys.Quiz(graded.QuizId),
                         // "No mistakes" only counts when there was something to get
                         // wrong: an essay-only attempt is not a perfect score yet.
                         PerfectScore: graded.AutoGradedQuestions > 0 && graded.Mistakes.Count == 0,
-                        EarnedXp: graded.Points.EarnedPoints),
+                        EarnedXp: graded.Points.EarnedPoints,
+                        EarnsSparks: passed),
                     CancellationToken.None);
             }
             catch (Exception ex)

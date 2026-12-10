@@ -1,5 +1,6 @@
 ﻿using AssessmentBL.DTOs.QuizAttempt;
 using Shared.Common.BackgroundWork;
+using Shared.Content;
 
 namespace AssessmentBL.Interfaces
 {
@@ -17,7 +18,7 @@ namespace AssessmentBL.Interfaces
         /// </summary>
         Task<QuizAttemptResponseDto> StartAsync(
             int quizId,
-            Guid userId,
+            LessonGateActor actor,
             long? previousAttemptId = null,
             string? language = null,
             CancellationToken cancellationToken = default);

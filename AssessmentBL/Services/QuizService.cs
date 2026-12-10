@@ -36,6 +36,7 @@ namespace AssessmentBL.Services
         private readonly AssessmentDbContext _db;
         private readonly IDateTimeProvider _clock;
         private readonly ILessonAvailability _lessons;
+        private readonly ILessonUnlockGate _lessonLocks;
         private readonly ILevelCatalog _levels;
         private readonly QuizAuthoringScope _scope;
 
@@ -43,12 +44,14 @@ namespace AssessmentBL.Services
             AssessmentDbContext db,
             IDateTimeProvider clock,
             ILessonAvailability lessons,
+            ILessonUnlockGate lessonLocks,
             ILevelCatalog levels,
             QuizAuthoringScope scope)
         {
             _db = db;
             _clock = clock;
             _lessons = lessons;
+            _lessonLocks = lessonLocks;
             _levels = levels;
             _scope = scope;
         }
@@ -117,6 +120,7 @@ namespace AssessmentBL.Services
 
         public async Task<LessonQuizResponseDto> GetForLessonAsync(
             int lessonId,
+            LessonGateActor actor,
             string? language = null,
             CancellationToken cancellationToken = default)
         {
@@ -127,15 +131,23 @@ namespace AssessmentBL.Services
             // that module rather than assumed. A lesson a child cannot see is
             // reported exactly like one that does not exist.
             //
-            // This header is output-cached for every learner, so it asks about the lesson's
-            // own publication and cannot apply the per-learner archived-chapter rule; a
-            // lesson in an archived chapter keeps its header for the learners who started
-            // it. Starting the quiz (QuizAttemptService.StartAsync) applies the full rule
-            // for the learner who asks, so a newcomer still cannot take it.
+            // This header is cached per learner now (ResponseCachingPolicies.PerLearner),
+            // because it answers with this learner's padlock as well as the lesson's own
+            // publication. A lesson in an archived chapter that this learner never started is
+            // not reported as locked: it is invisible to them, which is their own 404 to report
+            // rather than a padlock that would confirm the lesson exists.
             var isPublished = await _lessons.IsPublishedAsync(lessonId, cancellationToken);
 
             if (isPublished != true)
                 throw new KeyNotFoundException($"الدرس رقم {lessonId} غير موجود");
+
+            // The lesson's padlock, the same answer GET /api/content/lessons/{id} gives with a
+            // 403. A locked lesson's quiz is not announced, so the app never draws a "start the
+            // quiz" card that the next call would refuse.
+            var lessonLock = await _lessonLocks.CheckAsync(actor, lessonId, cancellationToken);
+
+            if (!lessonLock.IsUnlocked)
+                throw new ForbiddenException(lessonLock.Message);
 
             // CK_Quizzes_TypeMatchesReference ties a LessonQuiz to exactly one
             // lesson, but nothing stops a lesson having several; the newest active

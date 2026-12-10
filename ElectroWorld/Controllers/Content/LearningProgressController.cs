@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Shared.Common.Api;
 using Shared.Common.Results;
+using Shared.Content;
 using Shared.Users;
 
 namespace ElectroWorld.Controllers.Content;
@@ -17,7 +18,13 @@ namespace ElectroWorld.Controllers.Content;
 public class LearningProgressController : ControllerBase
 {
     private readonly ILearningProgressService _service;
-    public LearningProgressController(ILearningProgressService service) => _service = service;
+    private readonly ILessonUnlockGate _lessonLock;
+
+    public LearningProgressController(ILearningProgressService service, ILessonUnlockGate lessonLock)
+    {
+        _service = service;
+        _lessonLock = lessonLock;
+    }
 
     /// <summary>All completed lesson IDs for the current user (extracted from the token),
     ///used by clients to render checkmarks and unlocked lessons.
@@ -51,16 +58,33 @@ public class LearningProgressController : ControllerBase
     ///
     /// The response includes `rewards` (sparks earned, updated streak, and any streak freezes
     /// spent) in the same call so the client can animate the rewards bar without an extra request.
+    ///
+    /// A **locked** lesson is a `403` carrying the same message `GET /api/content/lessons/{id}`
+    /// returns: the next lesson opens only after the previous lesson's quiz is passed. Nothing
+    /// is recorded, no Sparks are paid, and the next lesson stays shut.
     /// </remarks>
     [HttpPost("lessons/{lessonId:int}/progress")]
     [ProducesResponseType(typeof(ApiResponse<LessonProgressResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<LessonProgressResponse>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<LessonProgressResponse>), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse<LessonProgressResponse>), StatusCodes.Status404NotFound)]
+    [SwaggerExample(403, """{"success":false,"message":"لازم تنجح في اختبار الدرس اللي قبله الأول عشان تفتح الدرس ده.","code":"Forbidden"}""")]
     [SwaggerExample(200, """{"success":true,"message":"تم تسجيل إكمال الدرس بنجاح","data":{"lessonId":5,"completedAt":"2026-09-10T14:00:00Z","rewards":{"sparksEarned":5,"sparksBalance":150,"currentStreakDays":4,"longestStreakDays":9,"streakExtendedToday":true,"freezesSpent":0,"freezesAvailable":1,"lines":[{"reason":"LessonCompleted","sparks":5,"message":"‏+5 شرارة لإنهاء الدرس"}]}}}""")]
     [SwaggerExample(400, """{"success":false,"message":"الدرس غير موجود","code":"Validation"}""")]
     public async Task<IActionResult> MarkComplete(int lessonId, CancellationToken ct)
     {
         var userId = User.GetUserId();
+
+        // The padlock, before anything is recorded. This endpoint used to mark a lesson
+        // complete, pay its Sparks and open the next lesson for a learner who could not even
+        // open it — the 403 existed only on GET /api/content/lessons/{id}.
+        var lessonLock = await _lessonLock.CheckAsync(LessonGateActor.From(User, userId), lessonId, ct);
+
+        if (!lessonLock.IsUnlocked)
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                ApiResponse<LessonProgressResponse>.Fail(lessonLock.Message, ResultCodes.Forbidden));
+
         var result = await _service.MarkLessonCompleteAsync(userId, lessonId, ct);
 
         return result.IsSuccess
