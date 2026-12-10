@@ -81,6 +81,7 @@ public sealed class TestDatabase : IAsyncLifetime
                     DROP DATABASE [{database}];
                 END;
                 CREATE DATABASE [{database}];
+                ALTER DATABASE [{database}] SET AUTO_CLOSE OFF;
                 """);
         }
 

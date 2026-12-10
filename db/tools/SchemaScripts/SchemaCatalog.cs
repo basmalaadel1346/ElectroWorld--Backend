@@ -205,7 +205,12 @@ public sealed record SchemaCatalog(IReadOnlyList<CatalogTable> Tables)
 
     private static async Task ForEachAsync(SqlConnection connection, string sql, Action<SqlDataReader> row, CancellationToken ct)
     {
-        await using var command = new SqlCommand(sql, connection);
+        await using var command = new SqlCommand(sql, connection)
+        {
+            // A cold database reopened for the first read can take far longer than the
+            // 30s default on a loaded machine; the catalog itself is tiny.
+            CommandTimeout = 180
+        };
         await using var reader = await command.ExecuteReaderAsync(CommandBehavior.Default, ct);
         while (await reader.ReadAsync(ct))
             row(reader);
