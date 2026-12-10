@@ -33,5 +33,7 @@
     <ProjectReference Include="..\AIIntegration\AIIntegration.csproj" />
     <ProjectReference Include="..\Shared\Shared.csproj" />
   </ItemGroup>
-
+<ItemGroup>
+    <Content Include="App_Data\media\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
