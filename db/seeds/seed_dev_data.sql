@@ -1,56 +1,10 @@
 ﻿/* ============================================================================
    seed_dev_data.sql — fake data for development and frontend work
    ----------------------------------------------------------------------------
-   GENERATED FILE. Fills every table the app reads with realistic Arabic/English
-   content so the Child app, the Parent app and the Admin dashboard have data.
-
-   Prerequisites (database VoltDB):
-     * Users.* and LearningContent.* tables exist (the Users and Content modules).
-     * The Assessment schema is current: db/migrations/000_AssessmentSchema.sql
-       for an empty database, or 001_points_ai_essays_image_descriptions.sql then
-       002_optional_topics_hint_level_uniqueness.sql for one built from an earlier 000.
-     * The placeholder images live in ElectroWorld/App_Data/media/uploads/lessons/seed-*.png
-       (committed with this script). Since migration 011's "files behind login" they are
-       outside wwwroot and served only with a token, by ProtectedMediaController, at the
-       same /uploads/lessons/... URLs.
-
-   Accounts (log in with POST /api/auth/login):
-     Admin     admin@volt.dev            Admin@Volt2026
-     Parent    mona.parent@volt.dev      Demo@Volt2026   (children: Omar, Salma)
-     Parent    khaled.parent@volt.dev    Demo@Volt2026   (child: Youssef)
-     Child     omar@volt.dev             Demo@Volt2026   placed at level 2, quiz history, hints, retry available
-     Child     salma@volt.dev            Demo@Volt2026   placed at level 2 (both mastered), one essay Pending, one NotGraded
-     Child     youssef@volt.dev          Demo@Volt2026   brand new: placement Required
-     Child     laila@volt.dev            Demo@Volt2026   not placed but has history: placement Optional
-     Child     disabled.child@volt.dev   Demo@Volt2026   deactivated: login is refused
-   These passwords are for development only. Never run this script in production.
-
-   What it creates
-     Users            9 users, 3 parent-child links (no refresh tokens or reset
-                      codes: those are created by logging in / forgot-password)
-     Content          2 levels, 7 lessons (6 published, 1 draft), 20 content blocks,
-                      the content types Text / Image / TextAndImage if missing
-     Assessment       2 categories, 6 topics (ar + en), 11 quizzes: 1 placement,
-                      2 level final exams, 6 lesson quizzes, 1 lesson review,
-                      1 standalone; 73 questions and 189 options with
-                      ar + en translations, images with descriptions, points 1–3,
-                      essays, one question with no topic, and one inactive draft question
-     History          12 completed attempts, 13 wrong answers, 4 essay answers,
-                      10 hints, 2 placements, 22 topic statistics rows
-
-   Safety
-     * Fixed ids in reserved ranges (levels/categories/topics/quizzes 101+, lessons
-       and questions 1001+, content blocks and options 10001+, attempts 100001+,
-       users 5EED0000-…), so it can sit next to data you already have.
-     * Runs once: if the seed admin already exists it prints a message and stops.
-     * All-or-nothing: one transaction. If any seed id, email or name is already
-       taken by other data, it stops before writing and lists the conflicts.
-     * db/seeds/remove_seed_data.sql removes everything this script added.
-
+   
    Run: sqlcmd -S <server> -d VoltDB -b -i db/seeds/seed_dev_data.sql
    ========================================================================== */
-
-USE VoltDB;
+   use LambaDB;
 GO
 
 SET ANSI_NULLS ON;
@@ -165,15 +119,15 @@ VALUES
 SET IDENTITY_INSERT LearningContent.Levels OFF;
 
 SET IDENTITY_INSERT LearningContent.Lessons ON;
-INSERT INTO LearningContent.Lessons (Id, LevelId, Title, Description, SortOrder, IsPublished, CreatedAt)
+INSERT INTO LearningContent.Lessons (Id, LevelId, Title, Description, SortOrder, IsPublished, CreatedAt, Status, PublishedAt)
 VALUES
-    (1001, 101, N'ما هي الكهرباء؟', N'نكتشف معًا الطاقة التي تشغّل ألعابنا وأجهزتنا كل يوم.', 1, 1, DATEADD(MINUTE, -72000, @Now)),
-    (1002, 101, N'الدائرة الكهربية', N'بطارية وأسلاك ومصباح ومفتاح: كيف تسير الكهرباء؟', 2, 1, DATEADD(MINUTE, -70560, @Now)),
-    (1003, 101, N'السلامة الكهربية', N'قواعد مهمة تحمينا ونحن نستخدم الكهرباء.', 3, 1, DATEADD(MINUTE, -69120, @Now)),
-    (1004, 102, N'الثنائي الباعث للضوء (LED)', N'مصباح صغير ملوّن يستهلك طاقة قليلة جدًا.', 1, 1, DATEADD(MINUTE, -67680, @Now)),
-    (1005, 102, N'المقاومة', N'مطبّ صغير يهدّئ الإلكترونات ويحمي المكونات.', 2, 1, DATEADD(MINUTE, -66240, @Now)),
-    (1006, 102, N'زر الضغط', N'نضغط فتضيء الدائرة، ونرفع أيدينا فتنطفئ.', 3, 1, DATEADD(MINUTE, -64800, @Now)),
-    (1007, 102, N'المكثف (مسودة)', N'درس قيد الإعداد — غير منشور بعد.', 4, 0, DATEADD(MINUTE, -63360, @Now));
+    (1001, 101, N'ما هي الكهرباء؟', N'نكتشف معًا الطاقة التي تشغّل ألعابنا وأجهزتنا كل يوم.', 1, 1, DATEADD(MINUTE, -72000, @Now), N'Published', DATEADD(MINUTE, -72000, @Now)),
+    (1002, 101, N'الدائرة الكهربية', N'بطارية وأسلاك ومصباح ومفتاح: كيف تسير الكهرباء؟', 2, 1, DATEADD(MINUTE, -70560, @Now), N'Published', DATEADD(MINUTE, -70560, @Now)),
+    (1003, 101, N'السلامة الكهربية', N'قواعد مهمة تحمينا ونحن نستخدم الكهرباء.', 3, 1, DATEADD(MINUTE, -69120, @Now), N'Published', DATEADD(MINUTE, -69120, @Now)),
+    (1004, 102, N'الثنائي الباعث للضوء (LED)', N'مصباح صغير ملوّن يستهلك طاقة قليلة جدًا.', 1, 1, DATEADD(MINUTE, -67680, @Now), N'Published', DATEADD(MINUTE, -67680, @Now)),
+    (1005, 102, N'المقاومة', N'مطبّ صغير يهدّئ الإلكترونات ويحمي المكونات.', 2, 1, DATEADD(MINUTE, -66240, @Now), N'Published', DATEADD(MINUTE, -66240, @Now)),
+    (1006, 102, N'زر الضغط', N'نضغط فتضيء الدائرة، ونرفع أيدينا فتنطفئ.', 3, 1, DATEADD(MINUTE, -64800, @Now), N'Published', DATEADD(MINUTE, -64800, @Now)),
+    (1007, 102, N'المكثف (مسودة)', N'درس قيد الإعداد — غير منشور بعد.', 4, 0, DATEADD(MINUTE, -63360, @Now), N'Draft', NULL);
 SET IDENTITY_INSERT LearningContent.Lessons OFF;
 
 SET IDENTITY_INSERT LearningContent.LessonContents ON;
