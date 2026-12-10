@@ -446,3 +446,5 @@ env/
 # Any other local appsettings overrides (e.g., appsettings.Local.json)
 appsettings.*.json
 !appsettings.json
+# Ignore docs/features directory
+docs/features/
