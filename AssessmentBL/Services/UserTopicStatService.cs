@@ -106,6 +106,7 @@ namespace AssessmentBL.Services
             var started = topicProgress.Count(t => t.Mastery != TopicMasteryLevels.NotStarted);
 
             var totalXp = xp.Sum(x => x.Xp);
+            var rank = ChildRank.Of(totalXp);
 
             return new MyProgressResponseDto
             {
@@ -120,6 +121,11 @@ namespace AssessmentBL.Services
                 HintsUsed = topicProgress.Sum(t => t.HintsUsed),
                 Message = TopicProgress.Headline(
                     totalXp, mastered, topicProgress.Count, started > 0 || totalXp > 0, resolvedLanguage),
+                RankLevel = rank.Level,
+                RankName = ChildRank.Name(rank, resolvedLanguage),
+                RankMinXp = rank.MinXp,
+                XpIntoRank = ChildRank.XpIntoRank(totalXp),
+                XpToNextRank = ChildRank.XpToNextRank(totalXp),
                 Categories = categories
             };
         }

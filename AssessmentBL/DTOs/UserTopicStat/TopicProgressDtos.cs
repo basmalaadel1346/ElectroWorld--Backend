@@ -19,6 +19,25 @@ namespace AssessmentBL.DTOs.UserTopicStat
         public int TotalXp { get; set; }
 
         /// <summary>
+        /// The child's rank, derived from <see cref="TotalXp"/> — 1 (شرارة / Spark)
+        /// up to the top of the ladder. Never stored: it is the same number read a
+        /// second way, so it cannot disagree with the XP on screen.
+        /// </summary>
+        public byte RankLevel { get; set; }
+
+        /// <summary>The rank's name in <see cref="Language"/>.</summary>
+        public string RankName { get; set; } = null!;
+
+        /// <summary>The XP the current rank starts at, so the client can draw the bar.</summary>
+        public int RankMinXp { get; set; }
+
+        /// <summary>XP earned inside the current rank.</summary>
+        public int XpIntoRank { get; set; }
+
+        /// <summary>XP still needed for the next rank; null at the top of the ladder.</summary>
+        public int? XpToNextRank { get; set; }
+
+        /// <summary>
         /// Topics on the map: every active topic of an active category, plus any
         /// retired topic (or topic of a retired category) the child practised.
         /// </summary>
