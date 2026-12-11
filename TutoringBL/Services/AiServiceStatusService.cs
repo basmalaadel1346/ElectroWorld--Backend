@@ -40,14 +40,34 @@ public sealed class AiServiceStatusService : IAiServiceStatusService
         var configured = _ai.IsConfigured;
         var answering = await _ai.IsHealthyAsync(cancellationToken);
 
+<<<<<<< ours
         var anyPathTripped = seams.Any(seam =>
             !string.Equals(seam.CircuitState, "Closed", StringComparison.OrdinalIgnoreCase));
+=======
+        // A path whose last call failed is not healthy, whether or not its breaker has
+        // opened yet: the breaker needs three failures first, and reporting "healthy"
+        // through the first two is the same lie in a smaller dose. Configuration cannot
+        // tell a working key from a rejected model, a spent quota or an unreachable host,
+        // and the direct paths answer IsHealthyAsync with "is it configured" - which is
+        // how this endpoint reported healthy through a total AI outage.
+        // "Closed" is the shared contract's spelling (AiSeamStatus.CircuitState), not an
+        // enum this layer can see.
+        var anyPathFailing = seams.Any(seam =>
+            seam.ConsecutiveFailures > 0
+            || !string.Equals(seam.CircuitState, "Closed", StringComparison.OrdinalIgnoreCase));
+>>>>>>> theirs
 
         return new AiServiceStatusDto
         {
             IsConfigured = configured,
+<<<<<<< ours
             
             IsHealthy = configured && answering && !anyPathTripped,
+=======
+            // IsHealthyAsync never throws — an unreachable service is the answer to
+            // "is it healthy", not an error to propagate to a dashboard.
+            IsHealthy = configured && answering && !anyPathFailing,
+>>>>>>> theirs
             CheckedAt = _clock.UtcNow,
             CallsPerMinute = _settings.EffectiveCallsPerMinute,
             CallsPerDay = _settings.EffectiveCallsPerDay,
