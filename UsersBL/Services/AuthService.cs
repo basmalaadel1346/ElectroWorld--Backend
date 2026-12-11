@@ -55,9 +55,7 @@ public class AuthService : IAuthService
         _emailSender = emailSender;
     }
 
-    // ---------- Guest ----------
 
-    // الافتراضي دايمًا Child، إلا لو الفلاتر بعت "Parent" صراحةً (مش حساس لحالة الحروف)
     private static string NormalizeRole(string? role) =>
         role is not null && role.Equals(UserRoles.Parent, StringComparison.OrdinalIgnoreCase)
             ? UserRoles.Parent
@@ -70,7 +68,6 @@ public class AuthService : IAuthService
 
         try
         {
-            // System.Net.Mail.MailAddress بيتأكد من الصيغة العامة للإيميل (فيه @، دومين صحيح...)
             var address = new System.Net.Mail.MailAddress(email);
             return address.Address == email;
         }
@@ -80,8 +77,6 @@ public class AuthService : IAuthService
         }
     }
 
-    // No account type is chosen at registration, so either type's age range is fine
-    // here; the type's own range is checked when it is chosen (LearnerAccountService).
     private bool IsValidAge(int? age) => _usersSettings.AgeFits(age, accountType: null);
 
     public async Task<Result<AuthResponse>> RegisterGuestAsync(RegisterGuestRequest request, CancellationToken ct = default)
@@ -113,10 +108,12 @@ public class AuthService : IAuthService
             return Result<AuthResponse>.Failure(_usersSettings.AgeMessage(accountType: null));
 
         if (await _userRepository.EmailExistsAsync(request.Email, ct))
+        {
+            
+            _passwordHasher.Hash(request.Password);
             return Result<AuthResponse>.Failure("البريد الإلكتروني مستخدم بالفعل");
+        }
 
-        // الحالة الأولى: فيه Guest عايز يتحول لحساب حقيقي - بنعدل نفس الصف بنفس الـ Id
-        // عشان كل تقدمه (Progress, Circuits...) يفضل مربوط بيه من غير أي نقل بيانات
         if (request.ExistingGuestUserId is Guid guestId)
         {
             var guestUser = await _userRepository.GetByIdAsync(guestId, ct);
@@ -134,7 +131,6 @@ public class AuthService : IAuthService
             return await IssueTokensAsync(guestUser, ct);
         }
 
-        // الحالة التانية: تسجيل عادي من الصفر
         var user = new User
         {
             Id = Guid.NewGuid(),
@@ -177,7 +173,6 @@ public class AuthService : IAuthService
         if (googleInfo is null)
             return Result<AuthResponse>.Failure("Google Token غير صالح");
 
-        // موجود بالفعل بحساب Google؟ يبقى Login عادي
         var existing = await _userRepository.GetByProviderAsync(AuthProviders.Google, googleInfo.ProviderUserId, ct);
         if (existing is not null)
         {
@@ -187,7 +182,6 @@ public class AuthService : IAuthService
             return await IssueTokensAsync(existing, ct);
         }
 
-        // Guest بيتحول لحساب Google - بنفس الـ Id ونفس التقدم
         if (request.ExistingGuestUserId is Guid guestId)
         {
             var guestUser = await _userRepository.GetByIdAsync(guestId, ct);
@@ -204,7 +198,6 @@ public class AuthService : IAuthService
             return await IssueTokensAsync(guestUser, ct);
         }
 
-        // حساب Google جديد تمامًا
         var user = new User
         {
             Id = Guid.NewGuid(),
@@ -268,14 +261,11 @@ public class AuthService : IAuthService
     {
         var user = await _userRepository.GetByEmailAsync(request.Email, ct);
 
-        // بنرجع Success حتى لو الإيميل مش موجود، عشان محدش يقدر يكتشف إيميلات مسجلة (User enumeration)
         if (user is null || user.AuthProvider != AuthProviders.Email)
             return Result.Success();
 
-        // A cryptographic generator: whoever guesses the next code resets the account.
         var otpPlain = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
 
-        // نمسح أي كود قديم لسه شغال لنفس اليوزر - يفضل الكود الأخير بس هو الصالح
         await _passwordResetOtpRepository.DeleteAllUsableForUserAsync(user.Id, ct);
 
         var otp = new PasswordResetOtp
@@ -298,16 +288,13 @@ public class AuthService : IAuthService
             <p>الكود ده صالح لمدة 15 دقيقة، ولو مطلبتيهوش ، تجاهل الإيميل ده.</p>
             """;
 
-        // ملحوظة: لو الإيميل مش قادر يتبعت (SMTP لسه مش متظبط في appsettings)، مبنعملش
-        // Fail للـ Request كله عشان محدش يعرف من الـ Response إن الإيميل ده مسجل أو لأ.
         try
         {
             await _emailSender.SendAsync(request.Email, subject, body, ct);
         }
         catch (Exception ex)
         {
-            // The code itself only where a developer asked for it (no SMTP on their machine):
-            // anywhere else, whoever reads the logs could reset this account with it.
+            
             if (_usersSettings.LogResetCodeWhenEmailFails)
                 _logger.LogWarning(ex, "Password-reset email to {Email} failed; development fallback code: {Code}", request.Email, otpPlain);
             else
@@ -334,7 +321,6 @@ public class AuthService : IAuthService
             return Result<VerifyResetOtpResponse>.Failure("الكود غير صحيح");
         }
 
-        // الكود صح - نولّد Reset Token مؤقت (10 دقايق) تستخدمه صفحة "الباسورد الجديد"
         var resetTokenPlain = _jwtTokenGenerator.GenerateRefreshTokenValue();
         var resetTokenExpiresAt = _dateTimeProvider.UtcNow.AddMinutes(10);
 
@@ -360,7 +346,6 @@ public class AuthService : IAuthService
 
         user.PasswordHash = _passwordHasher.Hash(request.NewPassword);
 
-        // نلغي التوكن عشان محدش يقدر يستخدمه تاني (Single Use)
         otp.ResetTokenHash = null;
         otp.ResetTokenExpiresAt = null;
 

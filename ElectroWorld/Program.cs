@@ -11,7 +11,9 @@ using TutoringBL;
 using Microsoft.AspNetCore.Mvc;
 using ElectroWorld.Swagger;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
+using System.Threading.RateLimiting;
 using Microsoft.OpenApi.Models;
 using Shared;
 using Shared.Common.Api;
@@ -25,13 +27,13 @@ using UsersBL;
 
 var builder = WebApplication.CreateBuilder(args);
 
+
+builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
+
 // ---------- Services ----------
 builder.Services.AddControllers(options =>
 {
-    // Global application/json for every response. Applied as a filter rather
-    // than per-action so no endpoint can drift.
-    // NOTE: ConsumesAttribute is deliberately NOT added globally — it would make
-    // the multipart image-upload endpoint return 415.
+    
     options.Filters.Add(new ProducesAttribute("application/json"));
 })
 .AddJsonOptions(options =>
@@ -249,47 +251,97 @@ builder.Services.AddAuthentication(options =>
 
 builder.Services.AddAuthorization();
 
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    options.AddPolicy("auth-login", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: $"login:{ClientIp(httpContext)}",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(5),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+
+    
+    options.AddPolicy("auth-register", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: $"register:{ClientIp(httpContext)}",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromHours(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+
+    
+    options.OnRejected = async (context, ct) =>
+    {
+        context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        context.HttpContext.Response.ContentType = "application/json; charset=utf-8";
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            ApiResponse<object>.Fail("محاولات كتير في وقت قصير، جرّب تاني بعد شوية", ResultCodes.Validation),
+            cancellationToken: ct);
+    };
+});
+
 var app = builder.Build();
 
-// ---------- Pipeline ----------
-//if (app.Environment.IsDevelopment())
-//{
-app.UseSwagger();
-app.UseSwaggerUI(options =>
+app.Use(async (context, next) =>
 {
-    options.SwaggerEndpoint("/swagger/v1/swagger.json", "ElectroWorld API v1");
+    var headers = context.Response.Headers;
 
-    // Serve the UI at "/" instead of "/swagger".
-    options.RoutePrefix = string.Empty;
+    headers["X-Content-Type-Options"] = "nosniff";
 
-    // Keep the JWT entered under "Authorize" across page refreshes.
-    options.EnablePersistAuthorization();
+    headers["X-Frame-Options"] = "DENY";
+
+    headers["Referrer-Policy"] = "no-referrer";
+
+    headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()";
+
+    if (context.Request.Path.StartsWithSegments("/api"))
+        headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
+
+    await next();
 });
-//}
+
+
+if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Swagger:Enabled"))
+{
+    app.UseSwagger();
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint("/swagger/v1/swagger.json", "ElectroWorld API v1");
+
+        options.RoutePrefix = string.Empty;
+
+        options.EnablePersistAuthorization();
+    });
+}
 
 app.UseHttpsRedirection();
+app.UseRateLimiter();
 app.UseMiddleware<ExceptionMiddleware>();
-// Static files, but NEVER under /uploads: uploaded images are served only with a token,
-// by ProtectedMediaController, from a private root outside wwwroot. The guard is here as
-// well as in the storage location so that a file left in wwwroot/uploads by an old deploy
-// can still not be fetched without one.
+
 app.UseWhen(
     context => !context.Request.Path.StartsWithSegments("/uploads"),
     branch => branch.UseStaticFiles());
 
 app.UseAuthentication();
-// Who an AI call is for: the route (no FastAPI for university students) and the
-// learner's own key depend on it.
+
 app.UseMiddleware<AiCallerMiddleware>();
 app.UseAuthorization();
 
-// AFTER authentication: the per-learner policy varies on the Authorization
-// header, and a cache in front of authentication could serve a cached body to a
-// request that was never entitled to it.
 app.UseOutputCache();
 
 app.MapControllers();
 app.MapHub<LearnerHub>("/hubs/learner");
+static string ClientIp(HttpContext context) =>
+    context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 
 app.Run();
 

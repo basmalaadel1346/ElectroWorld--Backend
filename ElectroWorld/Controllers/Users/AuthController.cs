@@ -1,6 +1,7 @@
 using ElectroWorld.Swagger;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Shared.Common.Api;
 using Shared.Common.Results;
 using Shared.Users;
@@ -26,6 +27,7 @@ public class AuthController : ControllerBase
     // is intentionally omitted to avoid documenting an unreachable response.
     [HttpPost("guest")]
     [AllowAnonymous]
+    [EnableRateLimiting("auth-register")]
     [ProducesResponseType(typeof(ApiResponse<AuthResponse>), StatusCodes.Status200OK)]
     [SwaggerExample(200, """{"success":true,"message":"تم إنشاء حساب Guest بنجاح","data":{"userId":"3fa85f64-5717-4562-b3fc-2c963f66afa6","fullName":"Ahmed","role":"Child","authProvider":"Guest","accessToken":"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...","refreshToken":"cXVpY2tSZWZyZXNoVG9rZW5WYWx1ZUV4YW1wbGU=","accessTokenExpiresAt":"2026-09-10T12:15:00Z","accountTypeRequired":true}}""")]
     public async Task<IActionResult> RegisterGuest([FromBody] RegisterGuestRequest request, CancellationToken ct)
@@ -38,6 +40,7 @@ public class AuthController : ControllerBase
 
     [HttpPost("register")]
     [AllowAnonymous]
+    [EnableRateLimiting("auth-register")]
     [ProducesResponseType(typeof(ApiResponse<AuthResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<AuthResponse>), StatusCodes.Status400BadRequest)]
     [SwaggerExample(200, """{"success":true,"message":"تم التسجيل بنجاح","data":{"userId":"3fa85f64-5717-4562-b3fc-2c963f66afa6","fullName":"Ahmed Ali","role":"Parent","authProvider":"Email","age":35,"accessToken":"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...","refreshToken":"cXVpY2tSZWZyZXNoVG9rZW5WYWx1ZUV4YW1wbGU=","accessTokenExpiresAt":"2026-09-10T12:15:00Z","accountTypeRequired":false}}""")]
@@ -52,6 +55,7 @@ public class AuthController : ControllerBase
 
     [HttpPost("login")]
     [AllowAnonymous]
+    [EnableRateLimiting("auth-login")]
     [ProducesResponseType(typeof(ApiResponse<AuthResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<AuthResponse>), StatusCodes.Status401Unauthorized)]
     [SwaggerExample(200, """{"success":true,"message":"تم تسجيل الدخول بنجاح","data":{"userId":"3fa85f64-5717-4562-b3fc-2c963f66afa6","fullName":"Ahmed Ali","role":"Parent","authProvider":"Email","age":35,"accessToken":"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...","refreshToken":"cXVpY2tSZWZyZXNoVG9rZW5WYWx1ZUV4YW1wbGU=","accessTokenExpiresAt":"2026-09-10T12:15:00Z","accountTypeRequired":false}}""")]
@@ -66,6 +70,7 @@ public class AuthController : ControllerBase
 
     [HttpPost("google")]
     [AllowAnonymous]
+    [EnableRateLimiting("auth-register")]
     [ProducesResponseType(typeof(ApiResponse<AuthResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<AuthResponse>), StatusCodes.Status400BadRequest)]
     [SwaggerExample(200, """{"success":true,"message":"تم الدخول عن طريق Google بنجاح","data":{"userId":"3fa85f64-5717-4562-b3fc-2c963f66afa6","fullName":"Ahmed Ali","role":"Parent","authProvider":"Google","accessToken":"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...","refreshToken":"cXVpY2tSZWZyZXNoVG9rZW5WYWx1ZUV4YW1wbGU=","accessTokenExpiresAt":"2026-09-10T12:15:00Z","accountTypeRequired":false}}""")]
