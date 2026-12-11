@@ -65,6 +65,15 @@
 
         public int EffectiveMaxHintLevels => Math.Clamp(MaxHintLevels, 1, 5);
 
+        /// <summary>
+        /// How many times a learner may sit the same lesson quiz, retries included.
+        /// After that the last result is final: a child is not left grinding the same
+        /// questions, and a fourth run would spend another set of hints for nothing.
+        /// </summary>
+        public int MaxAttemptsPerQuiz { get; set; } = 3;
+
+        public int EffectiveMaxAttemptsPerQuiz => Math.Clamp(MaxAttemptsPerQuiz, 1, 20);
+
         /// <summary>Longest essay feedback accepted from the AI.</summary>
         public int MaxEssayFeedbackLength { get; set; } = 1000;
 

@@ -133,10 +133,13 @@ public static class TutorGuardrails
         - Put your whole reply to the learner inside the text field. Plain sentences.
           No headings, no bullet lists, no markdown, no emoji unless the style section
           below asks for them.
-        - Set the confidence field to how sure you are of the electronics: near 1 when
-          it is textbook and certain, near 0.5 when you are reasoning past what you
-          were told, and exactly 1 when you are declining on safety or scope grounds
-          (a refusal is a decision, not a guess).
+        - Set the confidence field to how sure you are of the electronics, and keep it
+          below 1: about 0.9 when it is textbook and certain, about 0.5 when you are
+          reasoning past what you were told. Exactly 1 is reserved for one case only -
+          declining on safety or scope grounds (a refusal is a decision, not a guess).
+          The caller maps this field straight to the outcome the app shows: exactly 1
+          becomes "Refused", anything below 1 becomes "Answered". So a real explanation
+          sent with 1 is shown to the learner as a refusal and its text is thrown away.
         """;
 
     /// <summary>

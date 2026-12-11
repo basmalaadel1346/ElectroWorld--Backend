@@ -146,6 +146,27 @@ namespace AssessmentBL.Services
                     quizId, quiz.LevelId, userId, resolvedLanguage, cancellationToken);
             }
 
+            // A lesson quiz is a check, not a slot machine. Every attempt this learner has
+            // started on this quiz counts, retries included - a retry is another run at the
+            // same questions. Once the allowance is gone the last result stands, which is
+            // what keeps a child from grinding the same quiz and what stops the AI being
+            // asked to write a fresh set of hints for a fourth run.
+            //
+            // No explicit transaction here: the unique index UQ_QuizAttempts_OneInProgressPerUserQuiz
+            // already makes the double-tap safe. Two simultaneous Starts both pass this
+            // count, the database lets exactly one insert win, and the loser is handed the
+            // winner's attempt - so the allowance can never be exceeded, only reached.
+            var attemptsUsed = await _db.QuizAttempts
+                .AsNoTracking()
+                .CountAsync(a => a.UserId == userId && a.QuizId == quizId, cancellationToken);
+
+            // An attempt that is still open may always be finished - losing the allowance
+            // must never strand work already started. Only a NEW attempt is refused.
+            if (attemptsUsed >= _settings.EffectiveMaxAttemptsPerQuiz
+                && await FindResumableAttemptIdAsync(userId, quizId, cancellationToken) is null)
+                throw new BusinessRuleException(
+                    "استنفدت محاولات الاختبار ده. نتيجتك الأخيرة هي النهائية، ومش هينفع تعيده تاني.");
+
             return previousAttemptId is null
                 ? await StartFirstAttemptAsync(quizId, userId, resolvedLanguage, cancellationToken)
                 : await StartRetryAttemptAsync(quizId, userId, previousAttemptId.Value, resolvedLanguage, cancellationToken);

@@ -8,22 +8,10 @@ using Shared.Tutoring;
 
 namespace AIIntegration.Llm;
 
-/// <summary>
-/// Gemini behind <see cref="ILlmConnection"/>, over its REST API
-/// (<c>POST /v1beta/models/{model}:generateContent</c>, key in <c>x-goog-api-key</c>).
-///
-/// Two uses:
-/// * <b>The platform's free path</b> — the fallback for children when the FastAPI
-///   service is down, and the only platform model a university student is given.
-/// * <b>A learner's own Gemini key</b> (Pro mode), recorded as <c>UserKey</c>.
-///
-/// Same rules as the Claude connection: a safety block is a <see cref="LlmReply.Declined"/>
-/// (never retried elsewhere); every other failure — transport, 5xx, 429, timeout, a
-/// truncated reply — throws <see cref="AiTutorServiceException"/>; no prompt or reply is
-/// ever logged, and the key never is.
-/// </summary>
 internal sealed class GeminiConnection : ILlmConnection
 {
+    private static readonly TimeSpan AttemptTimeout = TimeSpan.FromSeconds(14);
+
     private static readonly HashSet<string> BlockedFinishReasons = new(StringComparer.OrdinalIgnoreCase)
     {
         "SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION", "IMAGE_SAFETY"
@@ -72,45 +60,82 @@ internal sealed class GeminiConnection : ILlmConnection
                 "The Gemini path is not configured (Ai:Gemini:ApiKey or GEMINI_API_KEY). Check IsConfigured before calling.");
 
         var feature = call.Feature;
-        // Appended, not combined: Uri(base, relative) would drop a gateway base URL's last path segment.
         var url = new Uri($"{_baseUrl!.ToString().TrimEnd('/')}/v1beta/models/{Uri.EscapeDataString(Model)}:generateContent");
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, url)
-        {
-            Content = JsonContent.Create(BuildBody(call))
-        };
-        request.Headers.Add("x-goog-api-key", _apiKey);
+        var requestBody = BuildBody(call);
 
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         budget.CancelAfter(_timeout);
 
-        HttpResponseMessage response;
+        var retryDelays = new[] { TimeSpan.FromMilliseconds(500), TimeSpan.FromMilliseconds(1500) };
 
-        try
+        HttpResponseMessage response = null!;
+
+        for (var attempt = 0; ; attempt++)
         {
-            response = await _http.SendAsync(request, budget.Token);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (OperationCanceledException ex)
-        {
-            _logger.LogWarning("The Gemini call for {Feature} did not finish within {Seconds}s.", feature, _timeout.TotalSeconds);
-            throw new AiTutorServiceException($"The Gemini path timed out for {feature}.", ex);
-        }
-        catch (HttpRequestException ex)
-        {
-            _logger.LogWarning("The Gemini call for {Feature} could not reach the API.", feature);
-            throw new AiTutorServiceException($"The Gemini path was unreachable for {feature}.", ex);
+            using var request = new HttpRequestMessage(HttpMethod.Post, url)
+            {
+                Content = JsonContent.Create(requestBody)
+            };
+            request.Headers.Add("x-goog-api-key", _apiKey);
+
+            using var attemptBudget = CancellationTokenSource.CreateLinkedTokenSource(budget.Token);
+            attemptBudget.CancelAfter(AttemptTimeout);
+
+            var retry = false;
+
+            try
+            {
+                response = await _http.SendAsync(request, attemptBudget.Token);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (OperationCanceledException ex)
+            {
+                if (budget.IsCancellationRequested)
+                    throw new AiTutorServiceException($"The Gemini path timed out for {feature}.", ex);
+
+                if (attempt >= retryDelays.Length)
+                {
+                    _logger.LogWarning("The Gemini call for {Feature} did not finish within {Seconds}s.", feature, _timeout.TotalSeconds);
+                    throw new AiTutorServiceException($"The Gemini path timed out for {feature}.", ex);
+                }
+
+                retry = true;
+            }
+            catch (HttpRequestException ex)
+            {
+                _logger.LogWarning("The Gemini call for {Feature} could not reach the API.", feature);
+                throw new AiTutorServiceException($"The Gemini path was unreachable for {feature}.", ex);
+            }
+
+            if (!retry
+                && response.StatusCode is HttpStatusCode.ServiceUnavailable or HttpStatusCode.TooManyRequests
+                && attempt < retryDelays.Length)
+            {
+                _logger.LogInformation(
+                    "The Gemini call for {Feature} answered {Status}; retrying after {Delay}ms.",
+                    feature, (int)response.StatusCode, retryDelays[attempt].TotalMilliseconds);
+
+                retry = true;
+            }
+
+            if (!retry)
+                break;
+
+            if (response is not null)
+                response.Dispose();
+
+            response = null!;
+            await Task.Delay(retryDelays[attempt], cancellationToken);
         }
 
         using (response)
         {
             if (!response.IsSuccessStatusCode)
             {
-                // Gemini answers a wrong key with 400 and the reason in the body, not 401:
-                // read just enough to tell "your key was refused" from "our request was bad".
                 if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
                     && await KeyRefusedAsync(response, cancellationToken))
                 {
@@ -138,7 +163,6 @@ internal sealed class GeminiConnection : ILlmConnection
 
             RecordSpend(feature, body);
 
-            // A prompt blocked before generation: no candidates, a block reason.
             if (body["promptFeedback"]?["blockReason"]?.GetValue<string>() is { } blockReason)
             {
                 _logger.LogInformation("The Gemini path declined the {Feature} request ({Reason}).", feature, blockReason);
@@ -162,7 +186,6 @@ internal sealed class GeminiConnection : ILlmConnection
                 throw new AiTutorServiceException(
                     $"The Gemini path hit the output ceiling for {feature}; raise Ai:Gemini:MaxTokens if this recurs.");
 
-            // Thought summaries, when present, are parts flagged "thought": not the answer.
             var text = string.Concat(
                 ((candidate["content"]?["parts"] as JsonArray) ?? [])
                 .OfType<JsonObject>()
@@ -257,8 +280,6 @@ internal sealed class GeminiConnection : ILlmConnection
             return new AiTutorServiceException($"The Gemini path failed server-side for {feature}.");
         }
 
-        // 400/401/403/404 are ours to fix: a bad key, an unknown model, a schema the API
-        // refused. The status says which; the body is not logged (it may echo the prompt).
         _logger.LogError(
             "The Gemini call for {Feature} was rejected ({Status}). Check Ai:Gemini:Model and the API key.",
             feature, code);
@@ -281,8 +302,6 @@ internal sealed class GeminiConnection : ILlmConnection
                 Provider: Provider,
                 Feature: feature,
                 Model: Model,
-                // Blocked before generation, or stopped for safety while generating: both
-                // are refusals, and both are billed.
                 Refused: body["promptFeedback"]?["blockReason"] is not null
                          || ((body["candidates"] as JsonArray)?.FirstOrDefault() as JsonObject)?["finishReason"]?.GetValue<string>() is { } finish
                             && BlockedFinishReasons.Contains(finish),
@@ -294,6 +313,7 @@ internal sealed class GeminiConnection : ILlmConnection
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Could not record the spend of a Gemini call for {Feature}.", feature);
+
         }
     }
 }
