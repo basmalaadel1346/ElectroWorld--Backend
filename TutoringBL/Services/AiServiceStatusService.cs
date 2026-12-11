@@ -36,25 +36,28 @@ public sealed class AiServiceStatusService : IAiServiceStatusService
     public async Task<AiServiceStatusDto> GetStatusAsync(CancellationToken cancellationToken = default)
     {
         var providers = _providers.Describe();
+        var seams = _providers.DescribeSeams();
+        var configured = _ai.IsConfigured;
+        var answering = await _ai.IsHealthyAsync(cancellationToken);
+
+        var anyPathTripped = seams.Any(seam =>
+            !string.Equals(seam.CircuitState, "Closed", StringComparison.OrdinalIgnoreCase));
 
         return new AiServiceStatusDto
         {
-            IsConfigured = _ai.IsConfigured,
-            // IsHealthyAsync never throws — an unreachable service is the answer to
-            // "is it healthy", not an error to propagate to a dashboard.
-            IsHealthy = await _ai.IsHealthyAsync(cancellationToken),
+            IsConfigured = configured,
+            
+            IsHealthy = configured && answering && !anyPathTripped,
             CheckedAt = _clock.UtcNow,
             CallsPerMinute = _settings.EffectiveCallsPerMinute,
             CallsPerDay = _settings.EffectiveCallsPerDay,
             MaxConversationTurns = _settings.EffectiveMaxConversationTurns,
-            // The failover is designed to be invisible to learners, which means an
-            // outage it is absorbing is invisible to everybody. These three fields are
-            // the only place it shows.
+            
             Provider = providers.Provider,
             FailoverProvider = providers.FailoverProvider,
             CircuitState = providers.CircuitState,
             ConsecutiveFailures = providers.ConsecutiveFailures,
-            Seams = _providers.DescribeSeams()
+            Seams = seams
                 .Select(seam => new AiSeamStatusDto
                 {
                     Seam = seam.Seam,
