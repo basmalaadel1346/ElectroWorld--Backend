@@ -33,6 +33,9 @@ public static class LessonAccessReasons
     /// <summary>مقفول: لازم ينجح في اختبار الدرس السابق الأول.</summary>
     public const string PreviousLessonQuizNotPassed = "PreviousLessonQuizNotPassed";
 
+    /// <summary>مقفول: المستوى نفسه مقفول - لازم يخلّص المستوى اللي قبله الأول.</summary>
+    public const string PreviousLevelNotCompleted = "PreviousLevelNotCompleted";
+
     /// <summary>الدرس نفسه مش منشور.</summary>
     public const string LessonNotPublished = "LessonNotPublished";
 

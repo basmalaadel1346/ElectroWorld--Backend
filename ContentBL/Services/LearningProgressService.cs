@@ -245,19 +245,17 @@ public class LearningProgressService : ILearningProgressService
 
         var lessonIds = lessons.Select(l => l.Id).ToList();
 
-        // Two queries regardless of lesson count: completions and passed quizzes.
         var completed = (await _repository.GetCompletedLessonIdsAsync(userId, ct)).ToHashSet();
         var passed = await _quizGate.GetPassedLessonIdsAsync(userId, lessonIds, ct);
 
-        // On university tracks, a level represents a chapter and ordering is scoped per source:
-        // lesson 3 in the textbook follows lesson 2 in the textbook, not the last lesson in the
-        // level. A student studying from lectures does not need to open textbook lessons first.
         var track = await ResolveTrackAsync(levelId, ct);
         var usesChapters = track?.UsesChapters == true;
 
-        // Once a chapter is completed — via any source, skip exam, or self-declaration — all
-        // its lessons remain unlocked for review, though no longer required.
-        var chapterComplete = usesChapters && await _chapters.GetAsync(userId, levelId, ct) is not null;
+        
+        var levelCompletion = await _chapters.GetAsync(userId, levelId, ct);
+        var chapterComplete = usesChapters && levelCompletion is not null;
+
+        var levelLock = await ResolveLevelLockAsync(userId, levelId, track, levelCompletion is not null, ct);
 
         var predecessors = ChapterOrdering.Predecessors(lessons.Select(ToOrder).ToList(), usesChapters);
 
@@ -267,26 +265,32 @@ public class LearningProgressService : ILearningProgressService
         {
             predecessors.TryGetValue(lesson.Id, out var previous);
 
-            // The first lesson in a source is always unlocked; subsequent lessons require passing the
-            // preceding lesson's quiz within the same source, unless the chapter is already complete.
-            var unlocked = chapterComplete || previous is null || passed.Contains(previous.Id);
+            
+            var unlocked = levelLock.IsOpen
+                && (chapterComplete || previous is null || passed.Contains(previous.Id));
 
-            var reason = unlocked
-                ? chapterComplete && previous is not null
-                    ? LessonAccessReasons.ChapterAlreadyComplete
-                    : LessonAccessReasons.Unlocked
-                : LessonAccessReasons.PreviousLessonQuizNotPassed;
+            var reason = !levelLock.IsOpen
+                ? LessonAccessReasons.PreviousLevelNotCompleted
+                : unlocked
+                    ? chapterComplete && previous is not null
+                        ? LessonAccessReasons.ChapterAlreadyComplete
+                        : LessonAccessReasons.Unlocked
+                    : LessonAccessReasons.PreviousLessonQuizNotPassed;
+
+            var blockingLesson = unlocked || !levelLock.IsOpen ? null : previous;
 
             access.Add(new LessonAccessResponse(
                 lesson.Id,
                 unlocked,
                 completed.Contains(lesson.Id),
-                unlocked ? null : previous!.Id,
-                unlocked ? null : previous!.Title,
+                blockingLesson?.Id,
+                blockingLesson?.Title,
                 null,
                 reason,
                 reason switch
                 {
+                    LessonAccessReasons.PreviousLevelNotCompleted =>
+                        $"المستوى ده مقفول، لازم تخلّص \"{levelLock.PreviousLevelTitle}\" الأول عشان تفتح دروسه.",
                     LessonAccessReasons.ChapterAlreadyComplete =>
                         "خلصت الشابتر ده خلاص، فالدرس مفتوح لو عايز تراجع.",
                     LessonAccessReasons.Unlocked => "الدرس متاح، يلا نبدأ!",
@@ -295,6 +299,66 @@ public class LearningProgressService : ILearningProgressService
         }
 
         return access;
+    }
+
+    /// <summary>
+    /// Whether the level itself is open to this learner.
+    /// </summary>
+    /// <remarks>
+    /// A track that lets a learner declare a chapter complete makes its padlock advisory:
+    /// they can skip the level themselves, so blocking its lessons first gains nothing.
+    /// Every other track enforces the order, which is what the chapters map already shows.
+    /// A level that is already complete stays open, so review is never locked out.
+    ///
+    /// The order is read the way <c>ChapterService</c> reads it for the map - only levels that
+    /// count as a chapter (a published lesson, or a completion this learner already has) take
+    /// part - so an empty level cannot lock the one after it and the two screens cannot disagree.
+    /// </remarks>
+    private async Task<LevelLock> ResolveLevelLockAsync(
+        Guid userId, int levelId, Track? track, bool levelCompleted, CancellationToken ct)
+    {
+        if (track is null || track.AllowsSelfDeclaredSkip || levelCompleted)
+            return LevelLock.Open;
+
+        var levels = await _levelRepository.GetByTrackIdAsync(track.Id, ct);
+
+        if (levels.Count <= 1)
+            return LevelLock.Open;
+
+        var levelIds = levels.Select(l => l.Id).ToList();
+
+        var withLessons = (await _lessonRepository.GetPublishedAsync(userId, ct))
+            .Select(l => l.LevelId)
+            .ToHashSet();
+
+        var completedLevels = (await _chapters.GetAsync(userId, levelIds, ct))
+            .Select(c => c.LevelId)
+            .ToHashSet();
+
+        var shown = levels
+            .OrderBy(l => l.Order)
+            .ThenBy(l => l.Id)
+            .Where(l => withLessons.Contains(l.Id) || completedLevels.Contains(l.Id))
+            .ToList();
+
+        var index = shown.FindIndex(l => l.Id == levelId);
+
+        if (index <= 0)
+            return LevelLock.Open;
+
+        var previous = shown[index - 1];
+
+        return completedLevels.Contains(previous.Id)
+            ? LevelLock.Open
+            : LevelLock.Closed(previous.Title);
+    }
+
+    /// <summary>The level's own padlock: open, or closed behind a named predecessor.</summary>
+    private readonly record struct LevelLock(bool IsOpen, string? PreviousLevelTitle)
+    {
+        public static LevelLock Open => new(true, null);
+
+        public static LevelLock Closed(string previousLevelTitle) => new(false, previousLevelTitle);
     }
 
     /// <summary>
