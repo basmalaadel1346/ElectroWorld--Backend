@@ -40,9 +40,6 @@ public sealed class AiServiceStatusService : IAiServiceStatusService
         var configured = _ai.IsConfigured;
         var answering = await _ai.IsHealthyAsync(cancellationToken);
 
-        var anyPathTripped = seams.Any(seam =>
-            !string.Equals(seam.CircuitState, "Closed", StringComparison.OrdinalIgnoreCase));
-
         var anyPathFailing = seams.Any(seam =>
             seam.ConsecutiveFailures > 0
             || !string.Equals(seam.CircuitState, "Closed", StringComparison.OrdinalIgnoreCase));
@@ -51,7 +48,7 @@ public sealed class AiServiceStatusService : IAiServiceStatusService
         {
             IsConfigured = configured,
             
-            IsHealthy = configured && answering && !anyPathTripped,
+            IsHealthy = configured && answering && !anyPathFailing,
             CheckedAt = _clock.UtcNow,
             CallsPerMinute = _settings.EffectiveCallsPerMinute,
             CallsPerDay = _settings.EffectiveCallsPerDay,
