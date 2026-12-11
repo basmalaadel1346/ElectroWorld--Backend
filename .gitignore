@@ -448,3 +448,5 @@ appsettings.*.json
 !appsettings.json
 # Ignore docs/features directory
 docs/features/
+# Ignore Refact AI assistant folder
+.refact/
