@@ -13,8 +13,6 @@ using Shared.Users;
 namespace Integration.Tests;
 
 /// <summary>
-/// The 2026-10-06 known-limits fixes on the content side, through the real HTTP pipeline
-/// against the migrated database (018 included):
 ///
 ///   * an archived chapter is gone for every learner who never started it — by id, in
 ///     lists, the home feed, progress, quizzes, level skip and images — and stays, whole,
@@ -45,7 +43,6 @@ public sealed class KnownLimitsContentTests : IDisposable
 
     private VoltApp App => _app!;
 
-    // ======================================================================= fixture
 
     private sealed record Campus(int University, int Faculty, int Year, int Subject, int Book, int Slides);
 
@@ -154,7 +151,6 @@ public sealed class KnownLimitsContentTests : IDisposable
     private static List<int> Ids(JsonElement array, string property = "id") =>
         array.EnumerateArray().Select(e => e.GetProperty(property).GetInt32()).ToList();
 
-    // ======================================================================= 2a. archived chapters
 
     [SqlFact]
     public async Task AnArchivedChapterIsGoneForNewcomers_AndStaysWholeForTheLearnersWhoStartedIt()
@@ -184,7 +180,6 @@ public sealed class KnownLimitsContentTests : IDisposable
 
         var newcomer = await StudentOfAsync(campus, campus.Book);
 
-        // ---- the newcomer: chapter 1 does not exist, by any door
         foreach (var lesson in new[] { first, second })
         {
             Assert.Equal(HttpStatusCode.NotFound, (await newcomer.GetAsync($"/api/content/lessons/{lesson}")).Status);
@@ -204,18 +199,13 @@ public sealed class KnownLimitsContentTests : IDisposable
         var newcomerMap = (await newcomer.GetAsync($"/api/content/chapters?trackId={campus.Subject}")).Data;
         Assert.Equal(new[] { chapter2 }, Ids(newcomerMap.GetProperty("chapters"), "levelId"));
 
-        // Its quiz cannot be started, and level skip has nothing to sample.
         Assert.Equal(HttpStatusCode.NotFound, (await newcomer.PostAsync($"/api/quiz-attempts?quizId={quiz}")).Status);
         var newcomerSkip = (await newcomer.GetAsync($"/api/level-skip/{chapter1}")).Data;
         Assert.Equal("Unavailable", newcomerSkip.GetProperty("status").GetString());
         Assert.Equal("NoPublishedLessons", newcomerSkip.GetProperty("unavailableReason").GetString());
 
-        // The quiz HEADER follows the lesson's own publication and the learner's padlock:
-        // this lesson's predecessor has no quiz, so it counts as passed and the header is
-        // served — while starting the quiz (above) is what applies the chapter rule.
         Assert.Equal(HttpStatusCode.OK, (await newcomer.GetAsync($"/api/quizzes/for-lesson/{second}")).Status);
 
-        // ---- the starter: chapter 1 is still theirs, whole
         foreach (var lesson in new[] { first, second })
             Assert.Equal(HttpStatusCode.OK, (await starter.GetAsync($"/api/content/lessons/{lesson}")).Status);
 
@@ -236,19 +226,16 @@ public sealed class KnownLimitsContentTests : IDisposable
         var starterSkip = (await starter.GetAsync($"/api/level-skip/{chapter1}")).Data;
         Assert.Equal("NotEnoughQuestions", starterSkip.GetProperty("unavailableReason").GetString());
 
-        // The chapter counts follow each learner's view: the starter's total still holds
-        // the archived chapter they finished; the newcomer's does not.
+        
         int ChapterCount(JsonElement me) => me.GetProperty("enrollments").EnumerateArray()
             .Single(e => e.GetProperty("subjectId").GetInt32() == campus.Subject).GetProperty("chapterCount").GetInt32();
 
         Assert.Equal(2, ChapterCount((await starter.GetAsync("/api/academics/me")).Data));
         Assert.Equal(1, ChapterCount((await newcomer.GetAsync("/api/academics/me")).Data));
 
-        // The shared, cached level list is the newcomer's view for everyone.
         Assert.DoesNotContain(chapter1, Ids((await starter.GetAsync("/api/content/levels")).Data));
     }
 
-    // ======================================================================= 2b + 2c. bulk publish, codes
 
     [SqlFact]
     public async Task AChaptersDraftsArePublishedInOneCall_ScopedLikeTheSinglePublish_AndHiddenOnesStayHidden()
@@ -269,7 +256,6 @@ public sealed class KnownLimitsContentTests : IDisposable
 
         var url = $"/api/content/levels/{chapter}/lessons/publish";
 
-        // Scope: a learner is refused by role, another university's admin finds nothing.
         var student = await App.SignInAsync(AppRoles.Child, "UniversityStudent", age: 20);
         Assert.Equal(HttpStatusCode.Forbidden, (await student.PatchAsync(url, new { })).Status);
 
@@ -277,18 +263,15 @@ public sealed class KnownLimitsContentTests : IDisposable
         Assert.Equal(HttpStatusCode.NotFound, outOfScope);
         Assert.Equal("NotFound", CodeOf(outOfScopeBody));
 
-        // A reference this chapter's subject does not use is a clear 400, not "0 published".
         var (wrongReference, wrongReferenceBody) = await EnvelopeAsync(admin, HttpMethod.Patch, url, new { referenceId = elsewhere.Book });
         Assert.Equal(HttpStatusCode.BadRequest, wrongReference);
         Assert.Equal("Validation", CodeOf(wrongReferenceBody));
 
-        // One reference's drafts…
         var (_, byBook) = await admin.PatchAsync(url, new { referenceId = campus.Book });
         Assert.Equal(2, byBook.GetProperty("publishedCount").GetInt32());
         Assert.Equal(new[] { book1, book2 }, byBook.GetProperty("publishedLessonIds").EnumerateArray().Select(e => e.GetInt32()));
         Assert.Equal(1, byBook.GetProperty("hiddenLessonsLeft").GetInt32());
 
-        // …then the rest of the chapter; then nothing is left to do.
         var (_, rest) = await admin.PatchAsync(url, new { });
         Assert.Equal(new[] { slides1 }, rest.GetProperty("publishedLessonIds").EnumerateArray().Select(e => e.GetInt32()));
         Assert.Equal(0, (await admin.PatchAsync(url, new { })).Data.GetProperty("publishedCount").GetInt32());
@@ -305,7 +288,6 @@ public sealed class KnownLimitsContentTests : IDisposable
             var lessons = await scope.ServiceProvider.GetRequiredService<ContentDbContext>().Lessons.AsNoTracking()
                 .Where(l => l.LevelId == chapter).ToListAsync();
 
-            // LessonPublishing was used: state and flag agree, and PublishedAt is stamped.
             Assert.All(lessons.Where(l => l.Id != withdrawn), l =>
             {
                 Assert.True(l.IsPublished);
@@ -324,14 +306,12 @@ public sealed class KnownLimitsContentTests : IDisposable
         await PublishAsync(platform, lesson);
         await OpenAsync(platform, campus);
 
-        // A published lesson: never deleted — "Published", offer hide.
         var (publishedDelete, publishedBody) = await EnvelopeAsync(platform, HttpMethod.Delete, $"/api/content/lessons/{lesson}");
         Assert.Equal(HttpStatusCode.Conflict, publishedDelete);
         Assert.False(publishedBody.GetProperty("success").GetBoolean());
         Assert.Equal("Published", CodeOf(publishedBody));
         Assert.False(string.IsNullOrWhiteSpace(publishedBody.GetProperty("message").GetString()));
 
-        // A chapter a learner started: never deleted — "HasLearners", offer archive.
         var student = await StudentOfAsync(campus, campus.Book);
         await student.OkAsync(HttpMethod.Post, $"/api/content/lessons/{lesson}/progress");
 
@@ -339,29 +319,24 @@ public sealed class KnownLimitsContentTests : IDisposable
         Assert.Equal(HttpStatusCode.Conflict, levelDelete);
         Assert.Equal("HasLearners", CodeOf(levelBody));
 
-        // Structure with content under it: "InUse", offer archive.
         var (subjectDelete, subjectBody) = await EnvelopeAsync(platform, HttpMethod.Delete, $"/api/admin/academics/subjects/{campus.Subject}");
         Assert.Equal(HttpStatusCode.Conflict, subjectDelete);
         Assert.Equal("InUse", CodeOf(subjectBody));
 
-        // The categories themselves, from a Result, the model binder and the exception middleware.
         Assert.Equal("NotFound", CodeOf((await EnvelopeAsync(platform, HttpMethod.Delete, "/api/content/lessons/987654321")).Body));
         Assert.Equal("Validation", CodeOf((await EnvelopeAsync(platform, HttpMethod.Post, "/api/content/lessons",
             rawJson: """{ "levelId": "not a number", "title": "x" }""")).Body));
         Assert.Equal("NotFound", CodeOf((await EnvelopeAsync(student, HttpMethod.Get, "/api/tutoring/conversations/987654321")).Body));
 
-        // Additive: a success carries no code at all.
         var (ok, okBody) = await EnvelopeAsync(platform, HttpMethod.Get, $"/api/content/lessons/{lesson}");
         Assert.Equal(HttpStatusCode.OK, ok);
         Assert.False(okBody.TryGetProperty("code", out _));
     }
 
-    // ======================================================================= 4. level skip, end to end
 
     [SqlFact]
     public async Task TheLevelSkipChallengeNeedsAFullPaperFromPublishedLessons_AndSaysWhyNot()
     {
-        // A five-question paper keeps the test short; the rule is the same at the default ten.
         using var app = new VoltApp(_db.ConnectionString, new Dictionary<string, string?>
         {
             ["Assessment:LevelSkipQuestionCount"] = "5"
@@ -383,18 +358,14 @@ public sealed class KnownLimitsContentTests : IDisposable
             return body;
         }
 
-        // No level-skip quiz at all.
         var noQuiz = await StatusAsync();
         Assert.Equal("Unavailable", noQuiz.GetProperty("status").GetString());
         Assert.Equal("NoQuiz", noQuiz.GetProperty("unavailableReason").GetString());
 
-        // A quiz, but every lesson is still a draft.
         var skip = await CreatedAsync(platform, "/api/quizzes", new { title = "Skip chapter 1", quizType = "LevelSkip", levelId = chapter });
         await NoContentAsync(platform, HttpMethod.Patch, $"/api/quizzes/{skip}/active?isActive=true");
         Assert.Equal("NoPublishedLessons", (await StatusAsync()).GetProperty("unavailableReason").GetString());
 
-        // Three questions in the published lesson, three more in the DRAFT one: only the
-        // published three count, so the paper is 3 of 5 — not offered, and not started.
         var (_, publishedQuestions) = await ActiveLessonQuizAsync(platform, published, count: 3);
         var (_, draftQuestions) = await ActiveLessonQuizAsync(platform, draft, count: 3);
         await PublishAsync(platform, published);
@@ -409,8 +380,7 @@ public sealed class KnownLimitsContentTests : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, refused);
         Assert.Contains("أقل من 5 سؤال", refusal.GetProperty("message").GetString());
 
-        // Publishing the second lesson makes six available: a full paper of five, drawn
-        // from both lessons in turn.
+        
         await PublishAsync(platform, draft);
 
         var available = await StatusAsync();
@@ -431,7 +401,6 @@ public sealed class KnownLimitsContentTests : IDisposable
         Assert.Equal("InProgress", (await StatusAsync()).GetProperty("status").GetString());
     }
 
-    // ======================================================================= 5. lesson images
 
     [SqlFact]
     public async Task ADraftLessonsImageIsNotServedToLearners_ButIsToItsAdmins_AndQuestionImagesKeepTheirRule()
@@ -477,21 +446,16 @@ public sealed class KnownLimitsContentTests : IDisposable
             return response.StatusCode;
         }
 
-        // A draft's image: 404 for the learner, however the path is spelled.
         Assert.Equal(HttpStatusCode.NotFound, await FetchAsync(starter, lessonImage));
         Assert.NotEqual(HttpStatusCode.OK, await FetchAsync(starter, lessonImage.Replace("/lessons/", "/lessons/./")));
         Assert.NotEqual(HttpStatusCode.OK, await FetchAsync(starter, lessonImage.Replace("/lessons/", "/lessons//")));
 
-        // …served to the admins responsible for the lesson, not to another university's.
         Assert.Equal(HttpStatusCode.OK, await FetchAsync(platform, lessonImage));
         Assert.Equal(HttpStatusCode.OK, await FetchAsync(admin, lessonImage));
         Assert.Equal(HttpStatusCode.NotFound, await FetchAsync(otherAdmin, lessonImage));
 
-        // An image no lesson shows (a question image): any signed-in user, as before.
         Assert.Equal(HttpStatusCode.OK, await FetchAsync(starter, questionImage));
 
-        // Published: the learner sees the lesson, so the picture too. The starter then works
-        // in it, the chapter is archived — and a newcomer is refused the image again.
         await PublishAsync(platform, draft);
         Assert.Equal(HttpStatusCode.OK, await FetchAsync(starter, lessonImage));
 
@@ -516,7 +480,6 @@ public sealed class KnownLimitsContentTests : IDisposable
         return JsonDocument.Parse(text).RootElement.GetProperty("data").GetProperty("url").GetString()!;
     }
 
-    // ======================================================================= 8. subject list
 
     [SqlFact]
     public async Task TheAdminSubjectListCostsTheSameQueriesForOneSubjectOrMany_AndItsCountsAreRight()
@@ -540,7 +503,6 @@ public sealed class KnownLimitsContentTests : IDisposable
         var faculty = await platform.CreateAsync($"/api/admin/academics/universities/{university}/faculties", new { name = "Engineering" });
         var year = await platform.CreateAsync($"/api/admin/academics/faculties/{faculty}/years", new { kind = "First", hasDepartments = false });
 
-        // One subject, open to students and with one of them enrolled.
         var open = await platform.CreateAsync($"/api/admin/academics/years/{year}/subjects", new { title = "Open subject" });
         var book = await platform.CreateAsync($"/api/admin/academics/subjects/{open}/references", new { sourceType = "book", title = "Book" });
         var chapter = await platform.CreateAsync("/api/content/levels", new { title = "Chapter 1", trackId = open });
@@ -569,7 +531,6 @@ public sealed class KnownLimitsContentTests : IDisposable
         Assert.Equal(1, openRow.GetProperty("referenceCount").GetInt32());
         Assert.Equal(1, openRow.GetProperty("enrolledLearners").GetInt32());
 
-        // Four more subjects, two of them with a chapter each.
         for (var i = 1; i <= 4; i++)
         {
             var subject = await platform.CreateAsync($"/api/admin/academics/years/{year}/subjects", new { title = $"Draft subject {i}" });
@@ -589,6 +550,57 @@ public sealed class KnownLimitsContentTests : IDisposable
         Assert.Equal(new[] { 0, 1, 0, 1 }, drafts.OrderBy(s => s.GetProperty("title").GetString())
             .Select(s => s.GetProperty("chapterCount").GetInt32()));
         Assert.All(drafts, s => Assert.Equal(0, s.GetProperty("enrolledLearners").GetInt32()));
+    }
+
+
+    /// <summary>
+    /// Publication says a lesson is ready for learners; the enrolment says it is ready for
+    /// THIS learner. A child enrolled in the kids track must not reach a published university
+    /// lesson by any door, and must not lose their own content to the rule that stops them.
+    /// </summary>
+    [SqlFact]
+    public async Task ALessonInATrackTheLearnerIsNotEnrolledIn_IsGoneByEveryDoor()
+    {
+        var platform = await App.SignInAsync(AppRoles.Admin);
+
+        var campus = await CampusAsync(platform, "xtrack");
+        var chapter = await platform.CreateAsync("/api/content/levels", new { title = "Chapter 1", trackId = campus.Subject });
+        var lesson = await platform.CreateAsync("/api/content/lessons", new { levelId = chapter, title = "Ohm's law", referenceId = campus.Book });
+        await PublishAsync(platform, lesson);
+        await OpenAsync(platform, campus);
+        var (quiz, _) = await ActiveLessonQuizAsync(platform, lesson, count: 1);
+
+        int kidsTrack;
+        using (var scope = App.Services.CreateScope())
+            kidsTrack = await scope.ServiceProvider.GetRequiredService<ContentDbContext>().Tracks
+                .Where(t => t.UniversityId == null && t.LearnerType == LearnerTypes.Child)
+                .Select(t => t.Id)
+                .FirstAsync();
+
+        var kidsLevel = await platform.CreateAsync("/api/content/levels", new { title = "World 1", trackId = kidsTrack });
+        var kidsLesson = await platform.CreateAsync("/api/content/lessons", new { levelId = kidsLevel, title = "Counting" });
+        await PublishAsync(platform, kidsLesson);
+
+        var child = await App.SignInAsync(AppRoles.Child, "Child", age: 9);
+        await child.OkAsync(HttpMethod.Put, "/api/content/learner-type", new { learnerType = "Child", trackId = kidsTrack });
+
+        Assert.Equal(HttpStatusCode.OK, (await child.GetAsync($"/api/content/lessons/{kidsLesson}")).Status);
+        Assert.Contains(kidsLesson, Ids((await child.GetAsync("/api/content/lessons/published")).Data, "lessonId"));
+
+        Assert.Equal(HttpStatusCode.NotFound, (await child.GetAsync($"/api/content/lessons/{lesson}")).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await child.GetAsync($"/api/content/lessons/{lesson}/access")).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await child.GetAsync($"/api/content/lessons/{lesson}/progress")).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await child.PostAsync($"/api/content/lessons/{lesson}/progress")).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await child.GetAsync($"/api/quizzes/for-lesson/{lesson}")).Status);
+        Assert.Equal(0, (await child.GetAsync($"/api/content/levels/{chapter}/lessons")).Data.GetArrayLength());
+        Assert.Equal(0, (await child.GetAsync($"/api/content/levels/{chapter}/access")).Data.GetArrayLength());
+        Assert.DoesNotContain(lesson, Ids((await child.GetAsync("/api/content/lessons/published")).Data, "lessonId"));
+        Assert.Equal(HttpStatusCode.NotFound, (await child.PostAsync($"/api/quiz-attempts?quizId={quiz}")).Status);
+
+        var student = await StudentOfAsync(campus, campus.Book);
+        Assert.Equal(HttpStatusCode.OK, (await student.GetAsync($"/api/content/lessons/{lesson}")).Status);
+        Assert.Contains(lesson, Ids((await student.GetAsync("/api/content/lessons/published")).Data, "lessonId"));
+        Assert.Equal(HttpStatusCode.OK, (await student.GetAsync($"/api/quizzes/for-lesson/{lesson}")).Status);
     }
 
     /// <summary>Counts the SQL commands the Content context sends.</summary>
