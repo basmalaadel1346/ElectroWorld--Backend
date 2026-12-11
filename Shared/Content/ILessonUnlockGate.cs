@@ -38,10 +38,10 @@ public interface ILessonUnlockGate
 /// monitoring progress and an admin reviewing content have no progress of their own to gate,
 /// which is the scope <c>GET /api/content/lessons/{id}</c> already applies.
 /// </param>
-public sealed record LessonGateActor(Guid UserId, bool IsLearner)
+public sealed record LessonGateActor(Guid UserId, bool IsLearner, bool IsAdmin = false)
 {
     public static LessonGateActor From(ClaimsPrincipal user, Guid userId) =>
-        new(userId, user.IsInRole(AppRoles.Child));
+        new(userId, user.IsInRole(AppRoles.Child), user.IsInRole(AppRoles.AnyAdmin));
 
     /// <summary>
     /// For a flow that has already applied its own access rule and is not the lesson's

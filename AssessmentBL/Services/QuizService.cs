@@ -125,33 +125,19 @@ namespace AssessmentBL.Services
             CancellationToken cancellationToken = default)
         {
             var resolvedLanguage = ContentLanguages.Normalize(language);
+            
+            var visible = await _lessons.IsVisibleToAsync(lessonId, actor.UserId, cancellationToken)
+                || (actor.IsAdmin && await _lessons.IsPublishedAsync(lessonId, cancellationToken) == true);
 
-            // Lessons live in the Content module and Quizzes.LessonId has no FK
-            // (see QuizConfiguration), so existence and visibility are asked of
-            // that module rather than assumed. A lesson a child cannot see is
-            // reported exactly like one that does not exist.
-            //
-            // This header is cached per learner now (ResponseCachingPolicies.PerLearner),
-            // because it answers with this learner's padlock as well as the lesson's own
-            // publication. A lesson in an archived chapter that this learner never started is
-            // not reported as locked: it is invisible to them, which is their own 404 to report
-            // rather than a padlock that would confirm the lesson exists.
-            var isPublished = await _lessons.IsPublishedAsync(lessonId, cancellationToken);
-
-            if (isPublished != true)
+            if (!visible)
                 throw new KeyNotFoundException($"الدرس رقم {lessonId} غير موجود");
 
-            // The lesson's padlock, the same answer GET /api/content/lessons/{id} gives with a
-            // 403. A locked lesson's quiz is not announced, so the app never draws a "start the
-            // quiz" card that the next call would refuse.
+            
             var lessonLock = await _lessonLocks.CheckAsync(actor, lessonId, cancellationToken);
 
             if (!lessonLock.IsUnlocked)
                 throw new ForbiddenException(lessonLock.Message);
 
-            // CK_Quizzes_TypeMatchesReference ties a LessonQuiz to exactly one
-            // lesson, but nothing stops a lesson having several; the newest active
-            // one with at least one active question wins, deterministically.
             var quiz = await _db.Quizzes
                 .AsNoTracking()
                 .Where(q => q.LessonId == lessonId
@@ -307,9 +293,6 @@ namespace AssessmentBL.Services
                 QuizType = quizType,
                 LevelId = request.LevelId,
                 LessonId = request.LessonId,
-                // Set explicitly: the DB default is 1 for databases built before
-                // migration 003, and a draft must be a draft on every database.
-                // No slot check here — a draft takes no slot.
                 IsActive = false,
                 CreatedAt = _clock.UtcNow
             };
@@ -327,13 +310,7 @@ namespace AssessmentBL.Services
             var quiz = await _db.Quizzes.FirstOrDefaultAsync(q => q.Id == quizId, cancellationToken: cancellationToken)
                 ?? throw new KeyNotFoundException($"الاختبار رقم {quizId} غير موجود");
 
-            // QuizType / LevelId / LessonId are absent from UpdateQuizDto by
-            // design — a quiz cannot be re-pointed at a different level or
-            // lesson after creation, which also keeps
-            // CK_Quizzes_TypeMatchesReference satisfied.
-            //
-            // Activating through PUT takes over the slot exactly like
-            // PATCH .../active does, so the two never disagree.
+            
             if (request.IsActive && !quiz.IsActive)
                 await TakeOverSlotAsync(quiz, cancellationToken);
 

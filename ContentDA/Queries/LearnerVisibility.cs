@@ -66,21 +66,7 @@ public static class LearnerVisibility
     /// </summary>
     public static IQueryable<Lesson> VisibleToLearner(this IQueryable<Lesson> lessons, Guid learnerId) =>
         lessons.PublishedContent().Where(l =>
-            // The learner's own path: a track they are enrolled in, with the enrolment's
-            // learner type agreeing with the track's. PublishedContent says the lesson is
-            // ready for learners; this says it is ready for THIS learner. Without it a child
-            // account could open a published university lesson by id, because nothing here
-            // knew which track the lesson belonged to.
-            //
-            // Enrollment is the truth, not the account type on the token: it carries the
-            // TrackId and the ReferenceId together, and it keeps a university student on the
-            // subjects they actually chose. The write path already refuses a track of the
-            // other type (PUT /api/academics/me/subjects/{id} answers 403 for a Child); the
-            // type check here is the second line, for a row that reached the table anyway.
-            //
-            // The progress clause keeps a lesson open to anyone who already started it, so a
-            // lost enrolment never hides work. It costs one index seek per row:
-            // UQ_LearningProgress_UserId_LessonId covers (UserId, LessonId).
+            
             (l.Level.Track != null
                 && (l.Level.Track.Enrollments.Any(e =>
                         e.UserId == learnerId && e.LearnerType == l.Level.Track.LearnerType)
