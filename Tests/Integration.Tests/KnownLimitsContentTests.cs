@@ -204,7 +204,9 @@ public sealed class KnownLimitsContentTests : IDisposable
         Assert.Equal("Unavailable", newcomerSkip.GetProperty("status").GetString());
         Assert.Equal("NoPublishedLessons", newcomerSkip.GetProperty("unavailableReason").GetString());
 
-        Assert.Equal(HttpStatusCode.OK, (await newcomer.GetAsync($"/api/quizzes/for-lesson/{second}")).Status);
+        // The quiz header follows the same rule as the lesson it belongs to: a chapter the
+        // newcomer never started is gone here too, not only in the lesson list.
+        Assert.Equal(HttpStatusCode.NotFound, (await newcomer.GetAsync($"/api/quizzes/for-lesson/{second}")).Status);
 
         foreach (var lesson in new[] { first, second })
             Assert.Equal(HttpStatusCode.OK, (await starter.GetAsync($"/api/content/lessons/{lesson}")).Status);
@@ -350,6 +352,12 @@ public sealed class KnownLimitsContentTests : IDisposable
         await OpenAsync(platform, campus);
 
         var student = await app.SignInAsync(AppRoles.Child, "UniversityStudent", age: 20);
+
+        // The level-skip paper is built from the lessons this learner can see, so the learner
+        // has to be enrolled on the subject before the paper means anything.
+        await student.OkAsync(HttpMethod.Put, "/api/academics/me/profile",
+            new { universityId = campus.University, facultyId = campus.Faculty, studyYearId = campus.Year });
+        await student.OkAsync(HttpMethod.Put, $"/api/academics/me/subjects/{campus.Subject}", new { referenceId = campus.Book });
 
         async Task<JsonElement> StatusAsync()
         {

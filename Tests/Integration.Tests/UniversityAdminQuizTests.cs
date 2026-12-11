@@ -277,6 +277,12 @@ public sealed class UniversityAdminQuizTests : IDisposable
         await admin.OkAsync(HttpMethod.Patch, $"/api/admin/academics/references/{reference}/status", new { status = "Published" });
         await admin.OkAsync(HttpMethod.Patch, $"/api/admin/academics/subjects/{subject}/status", new { status = "Published" });
 
+        // Enrol the student on the subject the import created: a lesson is visible to the
+        // learner enrolled on its track, so without this every door answers 404.
+        await student.OkAsync(HttpMethod.Put, "/api/academics/me/profile",
+            new { universityId = university, facultyId = faculty, studyYearId = year });
+        await student.OkAsync(HttpMethod.Put, $"/api/academics/me/subjects/{subject}", new { referenceId = reference });
+
         var (found, card) = await student.GetAsync($"/api/quizzes/for-lesson/{lessonId}");
         Assert.True(found == HttpStatusCode.OK, card.ToString());
         Assert.Equal(quizId, card.GetProperty("quizId").GetInt32());

@@ -98,6 +98,13 @@ public sealed class Phase1AcceptanceTests : IDisposable
         var student = await App.SignInAsync(AppRoles.Child, "UniversityStudent", age: 20);
         var parent = await App.SignInAsync(AppRoles.Parent);
 
+        // Enrolled on the subject before anything is read: a lesson is visible only to the
+        // learner enrolled on its track, so without this the student sees nothing and every
+        // assertion below measures an empty list instead of the draft rule.
+        await student.OkAsync(HttpMethod.Put, "/api/academics/me/profile",
+            new { universityId = u.Id, facultyId = u.FacultyId, studyYearId = u.YearId });
+        await student.OkAsync(HttpMethod.Put, $"/api/academics/me/subjects/{u.SubjectId}", new { referenceId = u.BookId });
+
         // The level's lesson list: the published ones only.
         var (_, lessons) = await student.GetAsync($"/api/content/levels/{u.Chapter1}/lessons");
         Assert.Equal(new[] { u.BookLesson, u.SlidesLesson }.OrderBy(x => x), Ids(lessons).OrderBy(x => x));
@@ -125,10 +132,7 @@ public sealed class Phase1AcceptanceTests : IDisposable
         var (_, feed) = await student.GetAsync("/api/content/lessons/published");
         Assert.DoesNotContain(u.DraftLesson, Ids(feed, "lessonId"));
 
-        // The chapter map and its counters, once the student studies the subject.
-        await student.OkAsync(HttpMethod.Put, "/api/academics/me/profile",
-            new { universityId = u.Id, facultyId = u.FacultyId, studyYearId = u.YearId });
-        await student.OkAsync(HttpMethod.Put, $"/api/academics/me/subjects/{u.SubjectId}", new { referenceId = u.BookId });
+        // The chapter map and its counters.
 
         var (_, map) = await student.GetAsync($"/api/content/chapters?trackId={u.SubjectId}");
         var chapters = map.GetProperty("chapters");
@@ -150,6 +154,10 @@ public sealed class Phase1AcceptanceTests : IDisposable
         var platform = await App.SignInAsync(AppRoles.Admin);
         var u = await BuildUniversityAsync(platform, "hidden");
         var student = await App.SignInAsync(AppRoles.Child, "UniversityStudent", age: 20);
+
+        await student.OkAsync(HttpMethod.Put, "/api/academics/me/profile",
+            new { universityId = u.Id, facultyId = u.FacultyId, studyYearId = u.YearId });
+        await student.OkAsync(HttpMethod.Put, $"/api/academics/me/subjects/{u.SubjectId}", new { referenceId = u.BookId });
 
         var (_, subjects) = await student.GetAsync($"/api/academics/years/{u.YearId}/subjects");
         Assert.Contains(u.SubjectId, Ids(subjects));
