@@ -284,14 +284,17 @@ public sealed class ImportProcessor
             pages.Select(p => p.Text).ToList(),
             read.Bookmarks,
             job.ChapterCount,
-            _settings.EffectiveDefaultChapterPages);
+            _settings.EffectiveDefaultChapterPages,
+            Path.GetFileNameWithoutExtension(file.RelativePath));
 
         file.ChapterSplitMethod = split.Method;
 
         var chapters = split.Chapters.Select((c, i) => new ImportChapter
         {
             ImportFileId = file.Id,
-            Title = Clip(string.IsNullOrWhiteSpace(c.Title) ? $"Chapter {i + 1}" : c.Title.Trim(), 200),
+            Title = Clip(string.IsNullOrWhiteSpace(c.Title)
+                ? Path.GetFileNameWithoutExtension(file.RelativePath)
+                : c.Title.Trim(), 200),
             StartPage = c.StartPage,
             EndPage = c.EndPage,
             SortOrder = i + 1

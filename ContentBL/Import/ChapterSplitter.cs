@@ -36,7 +36,8 @@ public static class ChapterSplitter
         IReadOnlyList<string> pages,
         IReadOnlyList<(string Title, int Page)> bookmarks,
         int? chapterCount,
-        int pagesPerChapter = 20)
+        int pagesPerChapter = 20,
+        string? fileLabel = null)
     {
         var total = pages.Count;
 
@@ -55,7 +56,7 @@ public static class ChapterSplitter
                 : null;
 
             return new ChapterSplit(
-                agreeing is not null ? ToRanges(agreeing, total) : Even(total, Math.Min(wanted, total)),
+                agreeing is not null ? ToRanges(agreeing, total) : Even(total, Math.Min(wanted, total), fileLabel),
                 ChapterSplitMethods.Manual);
         }
 
@@ -66,7 +67,7 @@ public static class ChapterSplitter
             return new ChapterSplit(ToRanges(fromHeadings, total), ChapterSplitMethods.Headings);
 
         var size = Math.Clamp(pagesPerChapter, 1, 500);
-        return new ChapterSplit(Even(total, (int)Math.Ceiling(total / (double)size)), ChapterSplitMethods.Size);
+        return new ChapterSplit(Even(total, (int)Math.Ceiling(total / (double)size), fileLabel), ChapterSplitMethods.Size);
     }
 
     /// <summary>The first chapter-heading line of each page that has one.</summary>
@@ -120,7 +121,7 @@ public static class ChapterSplitter
         return chapters;
     }
 
-    private static List<ProposedChapter> Even(int total, int count)
+    private static List<ProposedChapter> Even(int total, int count, string? fileLabel = null)
     {
         count = Math.Max(1, count);
         var chapters = new List<ProposedChapter>(count);
@@ -130,7 +131,14 @@ public static class ChapterSplitter
         {
             var start = (int)Math.Round(i * size) + 1;
             var end = i == count - 1 ? total : (int)Math.Round((i + 1) * size);
-            chapters.Add(new ProposedChapter($"Chapter {i + 1}", start, Math.Max(start, end)));
+            // A name nobody wrote in the document must not collide with a real chapter
+            // title: "Chapter 1" from every heading-less file would merge them all into one
+            // chapter at approval. Use the file's own name instead.
+            var title = string.IsNullOrWhiteSpace(fileLabel)
+                ? $"Chapter {i + 1}"
+                : count == 1 ? fileLabel! : $"{fileLabel} ({i + 1})";
+
+            chapters.Add(new ProposedChapter(title, start, Math.Max(start, end)));
         }
 
         return chapters;
