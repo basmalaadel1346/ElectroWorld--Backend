@@ -82,10 +82,13 @@ public partial class UsersDbContext : DbContext
         {
             entity.ToTable("RefreshTokens", "Users");
 
+            entity.HasIndex(e => e.FamilyId, "IX_RefreshTokens_FamilyId");
+
             entity.HasIndex(e => e.UserId, "IX_RefreshTokens_UserId");
 
             entity.Property(e => e.Id).HasDefaultValueSql("(newid())");
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())");
+            entity.Property(e => e.FamilyId).HasDefaultValueSql("(newid())");
             entity.Property(e => e.TokenHash).HasMaxLength(500);
 
             entity.HasOne(d => d.User).WithMany(p => p.RefreshTokens)

@@ -220,25 +220,38 @@ public class AuthService : IAuthService
 
     public async Task<Result<AuthResponse>> RefreshTokenAsync(RefreshTokenRequest request, CancellationToken ct = default)
     {
+        var now = _dateTimeProvider.UtcNow;
         var incomingHash = _hashGenerator.Hash(request.RefreshToken);
         var storedToken = await _refreshTokenRepository.GetByHashAsync(incomingHash, ct);
 
-        var tokenIsActive = storedToken is not null
-            && storedToken.RevokedAt is null
-            && storedToken.ExpiresAt > _dateTimeProvider.UtcNow;
+        if (storedToken is null)
+            return InvalidRefreshToken();
 
-        if (storedToken is null || !tokenIsActive)
-            return Result<AuthResponse>.Failure("Refresh Token غير صالح أو منتهي");
+        if (storedToken.RevokedAt is not null)
+        {
+            var revoked = await _refreshTokenRepository.RevokeFamilyAsync(storedToken.FamilyId, now, ct);
 
-        storedToken.RevokedAt = _dateTimeProvider.UtcNow; // Rotation: كل Refresh بيلغي القديم
+            _logger.LogWarning(
+                "Refresh token reuse for user {UserId}: a revoked token was presented again, so {Count} token(s) of family {FamilyId} were revoked.",
+                storedToken.UserId, revoked, storedToken.FamilyId);
+
+            return InvalidRefreshToken();
+        }
+
+        if (storedToken.ExpiresAt <= now)
+            return InvalidRefreshToken();
 
         var user = await _userRepository.GetByIdAsync(storedToken.UserId, ct);
         if (user is null || !user.IsActive)
             return Result<AuthResponse>.Failure("المستخدم غير موجود أو غير مفعّل");
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        var successorPlain = _jwtTokenGenerator.GenerateRefreshTokenValue();
+        var successor = NewRefreshToken(storedToken.UserId, successorPlain, storedToken.FamilyId);
 
-        return await IssueTokensAsync(user, ct);
+        if (!await _refreshTokenRepository.TryRotateAsync(storedToken.Id, now, successor, ct))
+            return InvalidRefreshToken();
+
+        return BuildAuthResponse(user, successorPlain);
     }
 
     public async Task<Result> LogoutAsync(RefreshTokenRequest request, CancellationToken ct = default)
@@ -355,22 +368,29 @@ public class AuthService : IAuthService
 
     // ---------- Helper ----------
 
-    private async Task<Result<AuthResponse>> IssueTokensAsync(User user, CancellationToken ct)
-    {
-        var (accessToken, expiresAt) = _jwtTokenGenerator.GenerateAccessToken(user.Id, user.Role, user.AuthProvider);
-        var refreshTokenPlain = _jwtTokenGenerator.GenerateRefreshTokenValue();
+    // The one failure a bad refresh token produces. Reuse detection answers with it too: the
+    // client already handles this 401, and the response must not say why it failed.
+    private static Result<AuthResponse> InvalidRefreshToken() =>
+        Result<AuthResponse>.Failure("Refresh Token غير صالح أو منتهي");
 
-        var refreshTokenEntity = new RefreshToken
+    private RefreshToken NewRefreshToken(Guid userId, string plainValue, Guid familyId)
+    {
+        var now = _dateTimeProvider.UtcNow;
+
+        return new RefreshToken
         {
             Id = Guid.NewGuid(),
-            UserId = user.Id,
-            TokenHash = _hashGenerator.Hash(refreshTokenPlain),
-            ExpiresAt = _dateTimeProvider.UtcNow.AddDays(30),
-            CreatedAt = _dateTimeProvider.UtcNow
+            UserId = userId,
+            FamilyId = familyId,
+            TokenHash = _hashGenerator.Hash(plainValue),
+            ExpiresAt = now.AddDays(30),
+            CreatedAt = now
         };
+    }
 
-        await _refreshTokenRepository.AddAsync(refreshTokenEntity, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+    private Result<AuthResponse> BuildAuthResponse(User user, string refreshTokenPlain)
+    {
+        var (accessToken, expiresAt) = _jwtTokenGenerator.GenerateAccessToken(user.Id, user.Role, user.AuthProvider);
 
         var response = new AuthResponse(
             user.Id, user.FullName, user.Role, user.AuthProvider, user.Age,
@@ -379,5 +399,17 @@ public class AuthService : IAuthService
             AccountTypeRequired: user.Role == UserRoles.Child && user.AccountType is null);
 
         return Result<AuthResponse>.Success(response);
+    }
+
+    private async Task<Result<AuthResponse>> IssueTokensAsync(User user, CancellationToken ct)
+    {
+        var refreshTokenPlain = _jwtTokenGenerator.GenerateRefreshTokenValue();
+
+        var refreshTokenEntity = NewRefreshToken(user.Id, refreshTokenPlain, Guid.NewGuid());
+
+        await _refreshTokenRepository.AddAsync(refreshTokenEntity, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return BuildAuthResponse(user, refreshTokenPlain);
     }
 }

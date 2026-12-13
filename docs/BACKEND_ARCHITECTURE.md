@@ -562,24 +562,27 @@ flowchart TD
      - Claims: `sub` = user id, role (`ClaimTypes.Role`), `authProvider`, `jti`.
      - Lifetime: `Jwt:AccessTokenExpirationMinutes`, default 15.
   2. `GenerateRefreshTokenValue` creates 64 random bytes (`RandomNumberGenerator`) as Base64.
-  3. Only the **SHA-256 hex hash** is stored (`Sha256HashGenerator`): a `Users.RefreshTokens` row with `ExpiresAt = UtcNow + 30 days`, then commit.
+  3. Only the **SHA-256 hex hash** is stored (`Sha256HashGenerator`): a `Users.RefreshTokens` row with `ExpiresAt = UtcNow + 30 days` and a new `FamilyId` (`Guid.NewGuid()`, so a sign-in starts a token family), then commit.
   4. The plaintext refresh token is returned once in `AuthResponse`.
 - **Flow — refresh (`AuthService.RefreshTokenAsync`):**
-  1. Hash the incoming token and load the row by hash.
-  2. The row is usable only if it exists, `RevokedAt` is null and `ExpiresAt > now`. Otherwise fail.
-  3. Mark the row `RevokedAt = now` (rotation).
-  4. Load the user. If missing or inactive, fail. This happens before any commit, so the revocation is **not** saved in that case.
-  5. Commit the revocation, then issue a fresh access + refresh pair (a second commit). The new tokens reflect the user's **current** role and provider from the database.
+  1. Hash the incoming token and load the row by hash. No row, fail.
+  2. If the row is **already revoked**, the token was rotated away from and this request is a second holder of it: revoke every still-live token of its `FamilyId` (`RefreshTokenRepository.RevokeFamilyAsync`) and answer with the same 401 as any other bad token. The response never says that reuse was detected.
+  3. The row is usable only if `ExpiresAt > now`. Otherwise fail.
+  4. Load the user. If missing or inactive, fail. This happens before anything is written, so the token stays unrevoked in that case.
+  5. Rotate atomically (`RefreshTokenRepository.TryRotateAsync`): one transaction sets `RevokedAt = now` on the old row **only while it is still unrevoked**, and inserts the successor carrying the same `FamilyId`. The rows-affected count decides, so of two concurrent refreshes exactly one stores a pair and answers 200; the other answers 401 and leaves the family alone.
+  6. The new tokens reflect the user's **current** role and provider from the database.
 - **Flow — logout (`AuthService.LogoutAsync`):**
   1. `[Authorize]` requires a valid access token.
   2. Hash the body token and load the row. If missing, fail.
   3. Set `RevokedAt = now`, even if it was already revoked or expired, and commit.
 - **Business rules:**
   - Refresh tokens are single-use: every successful refresh revokes the one presented (`RefreshTokenAsync`).
-  - Refresh token lifetime is **hard-coded to 30 days** in `IssueTokensAsync`. `JwtSettings.RefreshTokenExpirationDays` exists but nothing reads it.
+  - Refresh token lifetime is **hard-coded to 30 days** in `NewRefreshToken`. `JwtSettings.RefreshTokenExpirationDays` exists but nothing reads it.
   - Access tokens are stateless. Logout and deactivation don't invalidate an access token already issued; it works until it expires. The JWT bearer handler's default clock skew applies, since `Program.cs` doesn't override it.
   - Logout doesn't check that the refresh token belongs to the caller identified by the access token (`LogoutAsync`).
-  - Revoking the old token and saving the new one are separate commits. Nothing guards concurrency: there is no concurrency token on `RefreshToken` (`UsersDbContext`). Two simultaneous refreshes with the same token can both pass the "not revoked" check.
+  - Every rotation keeps the family it came from, so a chain of tokens from one sign-in shares one `FamilyId`. A reused (already revoked) token revokes the whole family, which signs that chain out everywhere. A client that retries a refresh with the token it already rotated, for example after losing the response, therefore loses the session instead of getting a second pair.
+  - Rotation is one conditional `UPDATE ... WHERE RevokedAt IS NULL` plus the successor insert, in one transaction (`TryRotateAsync`), so two simultaneous refreshes with the same token cannot both succeed. It uses the same `ExecuteUpdateAsync` and rows-affected pattern as `AccountTypeWriter.TryWriteAsync`; `RefreshToken` still has no `RowVersion`.
+  - Logout revokes only the token it is given, not its family, so signing out on one device leaves the others signed in.
   - Expired or revoked rows are never deleted.
   - `RefreshTokens` rows cascade-delete with the user (`FK_RefreshTokens_Users ON DELETE CASCADE` in the database script).
 - **Outcomes & failures:**
@@ -595,8 +598,8 @@ flowchart TD
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Active: IssueTokensAsync (login, register, guest, google, refresh)
-    Active --> Revoked: POST /api/auth/refresh (rotated, new pair issued)
+    [*] --> Active: IssueTokensAsync (login, register, guest, google)
+    Active --> Revoked: POST /api/auth/refresh (rotated atomically, new pair issued)
     Active --> Revoked: POST /api/auth/logout
     Active --> Expired: 30 days pass
     Revoked --> Revoked: logout again returns 200
@@ -606,6 +609,7 @@ stateDiagram-v2
     note right of Active
         Stored as SHA-256 hash only.
         Refresh on Revoked or Expired gives 401.
+        Presenting a revoked token revokes its whole family.
     end note
 ```
 

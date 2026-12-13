@@ -106,12 +106,15 @@ CREATE TABLE [Users].[RefreshTokens] (
     [ExpiresAt] datetime2(7) NOT NULL,
     [RevokedAt] datetime2(7) NULL,
     [CreatedAt] datetime2(7) NOT NULL CONSTRAINT [DF_RefreshTokens_CreatedAt] DEFAULT (sysutcdatetime()),
+    [FamilyId]  uniqueidentifier NOT NULL CONSTRAINT [DF_RefreshTokens_FamilyId] DEFAULT (newid()),
     CONSTRAINT [PK_RefreshTokens] PRIMARY KEY CLUSTERED ([Id]),
     CONSTRAINT [FK_RefreshTokens_Users] FOREIGN KEY ([UserId]) REFERENCES [Users].[Users] ([Id]) ON DELETE CASCADE
 );
 GO
 
 CREATE NONCLUSTERED INDEX [IX_RefreshTokens_UserId] ON [Users].[RefreshTokens] ([UserId]);
+
+CREATE NONCLUSTERED INDEX [IX_RefreshTokens_FamilyId] ON [Users].[RefreshTokens] ([FamilyId]);
 GO
 
 CREATE TABLE [Users].[UniversityAdminAssignments] (
