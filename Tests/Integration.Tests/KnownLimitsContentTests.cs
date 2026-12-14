@@ -353,12 +353,6 @@ public sealed class KnownLimitsContentTests : IDisposable
 
         var student = await app.SignInAsync(AppRoles.Child, "UniversityStudent", age: 20);
 
-        // The level-skip paper is built from the lessons this learner can see, so the learner
-        // has to be enrolled on the subject before the paper means anything.
-        await student.OkAsync(HttpMethod.Put, "/api/academics/me/profile",
-            new { universityId = campus.University, facultyId = campus.Faculty, studyYearId = campus.Year });
-        await student.OkAsync(HttpMethod.Put, $"/api/academics/me/subjects/{campus.Subject}", new { referenceId = campus.Book });
-
         async Task<JsonElement> StatusAsync()
         {
             var (status, body) = await student.GetAsync($"/api/level-skip/{chapter}");
@@ -377,6 +371,10 @@ public sealed class KnownLimitsContentTests : IDisposable
         var (_, publishedQuestions) = await ActiveLessonQuizAsync(platform, published, count: 3);
         var (_, draftQuestions) = await ActiveLessonQuizAsync(platform, draft, count: 3);
         await PublishAsync(platform, published);
+
+        await student.OkAsync(HttpMethod.Put, "/api/academics/me/profile",
+            new { universityId = campus.University, facultyId = campus.Faculty, studyYearId = campus.Year });
+        await student.OkAsync(HttpMethod.Put, $"/api/academics/me/subjects/{campus.Subject}", new { referenceId = campus.Book });
 
         var short_ = await StatusAsync();
         Assert.Equal("Unavailable", short_.GetProperty("status").GetString());

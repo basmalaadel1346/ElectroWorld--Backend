@@ -155,10 +155,6 @@ public sealed class Phase1AcceptanceTests : IDisposable
         var u = await BuildUniversityAsync(platform, "hidden");
         var student = await App.SignInAsync(AppRoles.Child, "UniversityStudent", age: 20);
 
-        await student.OkAsync(HttpMethod.Put, "/api/academics/me/profile",
-            new { universityId = u.Id, facultyId = u.FacultyId, studyYearId = u.YearId });
-        await student.OkAsync(HttpMethod.Put, $"/api/academics/me/subjects/{u.SubjectId}", new { referenceId = u.BookId });
-
         var (_, subjects) = await student.GetAsync($"/api/academics/years/{u.YearId}/subjects");
         Assert.Contains(u.SubjectId, Ids(subjects));
 
@@ -171,6 +167,11 @@ public sealed class Phase1AcceptanceTests : IDisposable
 
         // Published again, then the whole university suspended: gone again.
         await platform.OkAsync(HttpMethod.Patch, $"/api/admin/academics/subjects/{u.SubjectId}/status", new { status = "Published" });
+
+        await student.OkAsync(HttpMethod.Put, "/api/academics/me/profile",
+            new { universityId = u.Id, facultyId = u.FacultyId, studyYearId = u.YearId });
+        await student.OkAsync(HttpMethod.Put, $"/api/academics/me/subjects/{u.SubjectId}", new { referenceId = u.BookId });
+
         Assert.Equal(HttpStatusCode.OK, (await student.GetAsync($"/api/content/lessons/{u.BookLesson}")).Status);
 
         await platform.OkAsync(HttpMethod.Patch, $"/api/admin/academics/universities/{u.Id}/status", new { status = "Suspended" });

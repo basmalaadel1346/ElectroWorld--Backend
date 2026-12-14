@@ -1,5 +1,5 @@
 
-USE LambaDB;
+ USE VoltDB;
 GO
 
 SET ANSI_NULLS ON;
