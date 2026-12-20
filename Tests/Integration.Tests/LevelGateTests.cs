@@ -11,6 +11,7 @@ namespace Integration.Tests;
 public sealed class LevelGateTests : IDisposable
 {
     private readonly VoltApp? _app;
+    private readonly List<int> _isolatedKidsTrackIds = [];
 
     public LevelGateTests(TestDatabase db)
     {
@@ -21,13 +22,56 @@ public sealed class LevelGateTests : IDisposable
             });
     }
 
-    public void Dispose() => _app?.Dispose();
+    public void Dispose()
+    {
+        if (_app is null)
+            return;
+
+        try
+        {
+            if (_isolatedKidsTrackIds.Count > 0)
+            {
+                using var scope = App.Services.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<ContentDbContext>();
+                var tracks = db.Tracks.Where(t => _isolatedKidsTrackIds.Contains(t.Id)).ToList();
+
+                foreach (var track in tracks)
+                    track.IsActive = false;
+
+                db.SaveChanges();
+            }
+        }
+        finally
+        {
+            _app.Dispose();
+        }
+    }
 
     private VoltApp App => _app!;
 
-    private static async Task<(int Level, int Lesson)> NewKidsLevelAsync(ApiClient platform, string title)
+    private async Task<int> NewKidsTrackAsync()
     {
-        var level = await platform.CreateAsync("/api/content/levels", new { title = title });
+        using var scope = App.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ContentDbContext>();
+        var track = new ContentDA.Entities.Track
+        {
+            Code = $"gate-{Guid.NewGuid():N}",
+            LearnerType = ContentDA.Entities.LearnerTypes.Child,
+            Title = "Level gate test track",
+            IsActive = true
+        };
+
+        db.Tracks.Add(track);
+        await db.SaveChangesAsync();
+        _isolatedKidsTrackIds.Add(track.Id);
+
+        return track.Id;
+    }
+
+    private static async Task<(int Level, int Lesson)> NewKidsLevelAsync(
+        ApiClient platform, int trackId, string title)
+    {
+        var level = await platform.CreateAsync("/api/content/levels", new { title = title, trackId });
         var lesson = await platform.CreateAsync("/api/content/lessons", new { levelId = level, title = $"Lesson of {title}" });
 
         await platform.OkAsync(HttpMethod.Patch, $"/api/content/lessons/{lesson}/publish", new { isPublished = true });
@@ -71,20 +115,14 @@ public sealed class LevelGateTests : IDisposable
     {
         var platform = await App.SignInAsync(AppRoles.Admin);
         var label = Guid.NewGuid().ToString("N")[..8];
+        var kidsTrack = await NewKidsTrackAsync();
 
-        var (_, firstLesson) = await NewKidsLevelAsync(platform, $"Gate world one {label}");
-        var (second, secondLesson) = await NewKidsLevelAsync(platform, $"Gate world two {label}");
+        var (_, firstLesson) = await NewKidsLevelAsync(platform, kidsTrack, $"Gate world one {label}");
+        var (second, secondLesson) = await NewKidsLevelAsync(platform, kidsTrack, $"Gate world two {label}");
 
         var (lessonQuiz, lessonQuestions) = await LessonQuizAsync(platform, firstLesson, 1);
         await LessonQuizAsync(platform, secondLesson, 1);
         var (secondQuiz, _) = await LevelAssessmentAsync(platform, second, 1);
-
-        int kidsTrack;
-        using (var scope = App.Services.CreateScope())
-            kidsTrack = await scope.ServiceProvider.GetRequiredService<ContentDbContext>().Tracks
-                .Where(t => t.UniversityId == null && t.LearnerType == ContentDA.Entities.LearnerTypes.Child)
-                .Select(t => t.Id)
-                .FirstAsync();
 
         var child = await App.SignInAsync(AppRoles.Child);
         await child.OkAsync(HttpMethod.Put, "/api/content/learner-type", new { learnerType = "Child", trackId = kidsTrack });
@@ -111,21 +149,15 @@ public sealed class LevelGateTests : IDisposable
     {
         var platform = await App.SignInAsync(AppRoles.Admin);
         var label = Guid.NewGuid().ToString("N")[..8];
+        var kidsTrack = await NewKidsTrackAsync();
 
-        var (_, firstLesson) = await NewKidsLevelAsync(platform, $"Gate world one {label}");
-        var empty = await platform.CreateAsync("/api/content/levels", new { title = $"Gate world empty {label}" });
-        var (third, thirdLesson) = await NewKidsLevelAsync(platform, $"Gate world three {label}");
+        var (_, firstLesson) = await NewKidsLevelAsync(platform, kidsTrack, $"Gate world one {label}");
+        var empty = await platform.CreateAsync("/api/content/levels", new { title = $"Gate world empty {label}", trackId = kidsTrack });
+        var (third, thirdLesson) = await NewKidsLevelAsync(platform, kidsTrack, $"Gate world three {label}");
 
         var (lessonQuiz, lessonQuestions) = await LessonQuizAsync(platform, firstLesson, 1);
         await LessonQuizAsync(platform, thirdLesson, 1);
         var (thirdQuiz, _) = await LevelAssessmentAsync(platform, third, 1);
-
-        int kidsTrack;
-        using (var scope = App.Services.CreateScope())
-            kidsTrack = await scope.ServiceProvider.GetRequiredService<ContentDbContext>().Tracks
-                .Where(t => t.UniversityId == null && t.LearnerType == ContentDA.Entities.LearnerTypes.Child)
-                .Select(t => t.Id)
-                .FirstAsync();
 
         var child = await App.SignInAsync(AppRoles.Child);
         await child.OkAsync(HttpMethod.Put, "/api/content/learner-type", new { learnerType = "Child", trackId = kidsTrack });

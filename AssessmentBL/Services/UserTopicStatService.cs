@@ -431,7 +431,7 @@ namespace AssessmentBL.Services
                 {
                     TopicId = g.Key.TopicId,
                     Difficulty = g.Key.Difficulty,
-                    Xp = g.Sum(aq => (int)aq.Points * (int)aq.QuizAttempt.XpMultiplier)
+                    Xp = g.Sum(aq => (int)aq.Points * aq.QuizAttempt.XpMultiplier)
                 })
                 .ToListAsync(cancellationToken);
 
@@ -455,7 +455,7 @@ namespace AssessmentBL.Services
                 {
                     TopicId = g.Key.TopicId,
                     Difficulty = g.Key.Difficulty,
-                    Xp = g.Sum(x => x.Points * (int)x.XpMultiplier)
+                    Xp = g.Sum(x => x.Points * x.XpMultiplier)
                 })
                 .ToListAsync(cancellationToken);
 

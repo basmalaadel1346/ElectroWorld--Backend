@@ -344,10 +344,15 @@ public sealed class KnownLimitsContentTests : IDisposable
 
         var platform = await app.SignInAsync(AppRoles.Admin);
         var campus = await CampusAsync(platform, "skip");
+        var anchorChapter = await platform.CreateAsync("/api/content/levels",
+            new { title = "Enrollment anchor", trackId = campus.Subject });
+        var anchorLesson = await platform.CreateAsync("/api/content/lessons",
+            new { levelId = anchorChapter, title = "Published enrollment anchor", referenceId = campus.Book });
         var chapter = await platform.CreateAsync("/api/content/levels", new { title = "Chapter 1", trackId = campus.Subject });
         var published = await platform.CreateAsync("/api/content/lessons", new { levelId = chapter, title = "Published lesson", referenceId = campus.Book });
         var draft = await platform.CreateAsync("/api/content/lessons", new { levelId = chapter, title = "Draft lesson", referenceId = campus.Book });
         await OpenAsync(platform, campus);
+        await PublishAsync(platform, anchorLesson);
 
         var student = await app.SignInAsync(AppRoles.Child, "UniversityStudent", age: 20);
 

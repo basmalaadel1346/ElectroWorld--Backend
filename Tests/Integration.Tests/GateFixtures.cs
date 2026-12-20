@@ -200,7 +200,12 @@ internal static class GateFixtures
     {
         var (status, progress) = await student.GetAsync("/api/user-topic-stats");
 
-        Assert.True(status == HttpStatusCode.OK, $"status={(int)status}");
+        if (status != HttpStatusCode.OK)
+        {
+            using var response = await student.Http.GetAsync("/api/user-topic-stats");
+            var body = await response.Content.ReadAsStringAsync();
+            Assert.Fail($"GET /api/user-topic-stats → {(int)status}: {body}");
+        }
 
         return progress.GetProperty("totalXp").GetInt32();
     }
