@@ -446,7 +446,7 @@ namespace AssessmentBL.Services
                     {
                         aq.TopicId,
                         aq.Difficulty,
-                        Points = e.AwardedPoints ?? 0,
+                        Points = (int)(e.AwardedPoints ?? 0),
                         aq.QuizAttempt.XpMultiplier
                     })
                 .Where(x => topicId == null || x.TopicId == topicId)
