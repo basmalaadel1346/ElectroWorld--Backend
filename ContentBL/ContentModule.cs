@@ -38,6 +38,8 @@ public static class ContentModule
         // The lesson padlock for other modules: Assessment asks it before it serves or starts
         // a locked lesson's quiz. The rule stays Content's own (LearningProgressService).
         services.AddScoped<Shared.Content.ILessonUnlockGate, LessonUnlockGateService>();
+        services.AddScoped<LevelLadderService>();
+        services.AddScoped<Shared.Content.ILevelUnlockGate, LevelGateService>();
         services.AddScoped<AcademicAdminService>();
         services.AddScoped<AcademicCatalogService>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();

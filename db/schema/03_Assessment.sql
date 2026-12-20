@@ -1,5 +1,27 @@
-﻿
+﻿/* ============================================================================
+   03 — the Assessment schema
+   ----------------------------------------------------------------------------
+   Creates the Assessment schema from nothing: 19 tables with their keys,
+   defaults, checks and foreign keys, their indexes, and the reference rows the
+   application needs.
 
+   Run 00_CreateDatabase.sql first, then 01 … 05 in order. Tables: Categories,
+   Languages, CategoryTranslations, Quizzes, QuizAttempts, QuizTranslations,
+   Topics, Questions, QuestionOptions, QuestionOptionTranslations,
+   QuestionTranslations, QuizAttemptQuestions, QuizAttemptEssayAnswers,
+   QuizAttemptMistakes, QuestionHints, TopicTranslations, UserPlacementStages,
+   UserPlacements, UserTopicStats.
+
+   Plain CREATE statements only: every key, default, check and foreign key
+   is declared inside its CREATE TABLE, tables are created in foreign-key
+   order, and nothing is ALTERed.
+
+   Generated from db/test/000_baseline_users_learningcontent.sql +
+   db/migrations 000 … 020_quiz_attempt_xp_multiplier.sql.
+   Do not edit by hand: change the schema with a new migration, then
+   regenerate (db/schema/README.md). An integration test compares a database
+   built from these scripts with one built by the migrations.
+   ============================================================================ */
 USE [VoltDB];
 GO
 
@@ -92,6 +114,7 @@ CREATE TABLE [Assessment].[QuizAttempts] (
     [DurationSeconds]         AS (datediff(second,[StartedAt],[CompletedAt])) PERSISTED,
     [PreviousAttemptId]       bigint NULL,
     [RowVersion]              rowversion NOT NULL,
+    [XpMultiplier]            int NOT NULL CONSTRAINT [DF_QuizAttempts_XpMultiplier] DEFAULT ((1)),
     CONSTRAINT [PK_QuizAttempts] PRIMARY KEY CLUSTERED ([Id]),
     CONSTRAINT [FK_QuizAttempts_PreviousAttempt] FOREIGN KEY ([PreviousAttemptId]) REFERENCES [Assessment].[QuizAttempts] ([Id]),
     CONSTRAINT [FK_QuizAttempts_Quizzes] FOREIGN KEY ([QuizId]) REFERENCES [Assessment].[Quizzes] ([Id]),
@@ -102,7 +125,8 @@ CREATE TABLE [Assessment].[QuizAttempts] (
     CONSTRAINT [CK_QuizAttempts_NotSelfReferencing] CHECK ([PreviousAttemptId] IS NULL OR [PreviousAttemptId]<>[Id]),
     CONSTRAINT [CK_QuizAttempts_ScorePercentage] CHECK ([ScorePercentage]>=(0) AND [ScorePercentage]<=(100)),
     CONSTRAINT [CK_QuizAttempts_Status] CHECK ([Status]='Abandoned' OR [Status]='Completed' OR [Status]='InProgress'),
-    CONSTRAINT [CK_QuizAttempts_TotalQuestionsPositive] CHECK ([TotalQuestionsAtAttempt]>(0))
+    CONSTRAINT [CK_QuizAttempts_TotalQuestionsPositive] CHECK ([TotalQuestionsAtAttempt]>(0)),
+    CONSTRAINT [CK_QuizAttempts_XpMultiplier] CHECK ([XpMultiplier]>=(1))
 );
 GO
 

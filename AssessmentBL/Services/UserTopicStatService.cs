@@ -431,7 +431,7 @@ namespace AssessmentBL.Services
                 {
                     TopicId = g.Key.TopicId,
                     Difficulty = g.Key.Difficulty,
-                    Xp = g.Sum(aq => (int)aq.Points)
+                    Xp = g.Sum(aq => (int)aq.Points * (int)aq.QuizAttempt.XpMultiplier)
                 })
                 .ToListAsync(cancellationToken);
 
@@ -442,14 +442,20 @@ namespace AssessmentBL.Services
                     _db.QuizAttemptQuestions,
                     e => new { e.QuizAttemptId, e.QuestionId },
                     aq => new { aq.QuizAttemptId, aq.QuestionId },
-                    (e, aq) => new { aq.TopicId, aq.Difficulty, Points = e.AwardedPoints ?? 0 })
+                    (e, aq) => new
+                    {
+                        aq.TopicId,
+                        aq.Difficulty,
+                        Points = e.AwardedPoints ?? 0,
+                        aq.QuizAttempt.XpMultiplier
+                    })
                 .Where(x => topicId == null || x.TopicId == topicId)
                 .GroupBy(x => new { x.TopicId, x.Difficulty })
                 .Select(g => new XpRow
                 {
                     TopicId = g.Key.TopicId,
                     Difficulty = g.Key.Difficulty,
-                    Xp = g.Sum(x => x.Points)
+                    Xp = g.Sum(x => x.Points * (int)x.XpMultiplier)
                 })
                 .ToListAsync(cancellationToken);
 

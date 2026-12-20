@@ -37,6 +37,13 @@ public sealed class GamificationSettings
     /// </summary>
     public int MaxStreakFreezes { get; set; } = 2;
 
+    /// <summary>
+    /// How long after a boost expires an attempt it covered may still be submitted and keep the
+    /// multiplier: a quiz that started inside the window is worth what the shop sold it as, even
+    /// if the learner finishes a little late. Never a way to carry a boost onto a later quiz.
+    /// </summary>
+    public int BoostFinishGraceMinutes { get; set; } = 30;
+
     /// <summary>Sparks for finishing a game session.</summary>
     public int GameCompletedSparks { get; set; } = 3;
 
@@ -109,4 +116,6 @@ public sealed class GamificationSettings
     public int EffectiveStreakMilestoneSparks => Math.Clamp(StreakMilestoneSparks, 0, 10_000);
 
     public byte EffectiveMaxStreakFreezes => (byte)Math.Clamp(MaxStreakFreezes, 0, 10);
+
+    public TimeSpan EffectiveBoostFinishGrace => TimeSpan.FromMinutes(Math.Clamp(BoostFinishGraceMinutes, 0, 1_440));
 }

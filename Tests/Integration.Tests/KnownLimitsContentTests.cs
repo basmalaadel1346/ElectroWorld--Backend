@@ -200,9 +200,7 @@ public sealed class KnownLimitsContentTests : IDisposable
         Assert.Equal(new[] { chapter2 }, Ids(newcomerMap.GetProperty("chapters"), "levelId"));
 
         Assert.Equal(HttpStatusCode.NotFound, (await newcomer.PostAsync($"/api/quiz-attempts?quizId={quiz}")).Status);
-        var newcomerSkip = (await newcomer.GetAsync($"/api/level-skip/{chapter1}")).Data;
-        Assert.Equal("Unavailable", newcomerSkip.GetProperty("status").GetString());
-        Assert.Equal("NoPublishedLessons", newcomerSkip.GetProperty("unavailableReason").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, (await newcomer.GetAsync($"/api/level-skip/{chapter1}")).Status);
 
         // The quiz header follows the same rule as the lesson it belongs to: a chapter the
         // newcomer never started is gone here too, not only in the lesson list.
@@ -353,10 +351,14 @@ public sealed class KnownLimitsContentTests : IDisposable
 
         var student = await app.SignInAsync(AppRoles.Child, "UniversityStudent", age: 20);
 
+        await student.OkAsync(HttpMethod.Put, "/api/academics/me/profile",
+            new { universityId = campus.University, facultyId = campus.Faculty, studyYearId = campus.Year });
+        await student.OkAsync(HttpMethod.Put, $"/api/academics/me/subjects/{campus.Subject}", new { referenceId = campus.Book });
+
         async Task<JsonElement> StatusAsync()
         {
             var (status, body) = await student.GetAsync($"/api/level-skip/{chapter}");
-            Assert.True(status == HttpStatusCode.OK, body.ToString());
+            Assert.True(status == HttpStatusCode.OK, $"status={(int)status}");
             return body;
         }
 
@@ -371,10 +373,6 @@ public sealed class KnownLimitsContentTests : IDisposable
         var (_, publishedQuestions) = await ActiveLessonQuizAsync(platform, published, count: 3);
         var (_, draftQuestions) = await ActiveLessonQuizAsync(platform, draft, count: 3);
         await PublishAsync(platform, published);
-
-        await student.OkAsync(HttpMethod.Put, "/api/academics/me/profile",
-            new { universityId = campus.University, facultyId = campus.Faculty, studyYearId = campus.Year });
-        await student.OkAsync(HttpMethod.Put, $"/api/academics/me/subjects/{campus.Subject}", new { referenceId = campus.Book });
 
         var short_ = await StatusAsync();
         Assert.Equal("Unavailable", short_.GetProperty("status").GetString());

@@ -1,4 +1,4 @@
-namespace Shared.Content;
+﻿namespace Shared.Content;
 
 /// <summary>
 /// Chapters a learner is done with, for the modules that need to know without
@@ -42,6 +42,18 @@ public interface IChapterProgress
     /// </summary>
     Task<bool> RecordChapterCompletionAsync(
         Guid userId, int levelId, string completedVia, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Whether this learner's credit for ONE level is fully written: the chapter row exists and
+    /// every lesson they can see in the level is marked complete.
+    ///
+    /// Asked for a level directly rather than through
+    /// <see cref="GetCompletedChapterLevelIdsAsync"/>: a track without chapters has no chapter
+    /// list to consult, and the skip and placement credits write the row there too. False means
+    /// the credit is missing or half-written, which is what the repair on read looks for.
+    /// </summary>
+    Task<bool> IsLevelCreditedAsync(
+        Guid userId, int levelId, CancellationToken cancellationToken = default);
 }
 
 /// <summary>

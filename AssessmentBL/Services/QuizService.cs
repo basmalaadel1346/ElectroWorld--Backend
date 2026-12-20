@@ -37,6 +37,7 @@ namespace AssessmentBL.Services
         private readonly IDateTimeProvider _clock;
         private readonly ILessonAvailability _lessons;
         private readonly ILessonUnlockGate _lessonLocks;
+        private readonly ILevelUnlockGate _levelLocks;
         private readonly ILevelCatalog _levels;
         private readonly QuizAuthoringScope _scope;
 
@@ -45,6 +46,7 @@ namespace AssessmentBL.Services
             IDateTimeProvider clock,
             ILessonAvailability lessons,
             ILessonUnlockGate lessonLocks,
+            ILevelUnlockGate levelLocks,
             ILevelCatalog levels,
             QuizAuthoringScope scope)
         {
@@ -52,6 +54,7 @@ namespace AssessmentBL.Services
             _clock = clock;
             _lessons = lessons;
             _lessonLocks = lessonLocks;
+            _levelLocks = levelLocks;
             _levels = levels;
             _scope = scope;
         }
@@ -198,17 +201,19 @@ namespace AssessmentBL.Services
         /// </summary>
         public async Task<LevelQuizResponseDto> GetForLevelAsync(
             int levelId,
+            LessonGateActor actor,
             string? language = null,
             CancellationToken cancellationToken = default)
         {
             var resolvedLanguage = ContentLanguages.Normalize(language);
 
-            // Levels live in the Content module and Quizzes.LevelId has no FK, so
-            // existence is asked of that module rather than assumed.
-            var levels = await _levels.GetLevelsInOrderAsync(cancellationToken);
+            var levelGate = await _levelLocks.CheckAsync(actor, levelId, cancellationToken);
 
-            if (!levels.Any(l => l.Id == levelId))
+            if (!levelGate.IsVisible)
                 throw new KeyNotFoundException($"المستوى رقم {levelId} غير موجود");
+
+            if (!levelGate.IsUnlocked)
+                throw new ForbiddenException(levelGate.Message);
 
             var quiz = await _db.Quizzes
                 .AsNoTracking()

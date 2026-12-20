@@ -27,7 +27,6 @@ public interface ILearningRewards
 /// "lesson:5". The idempotency key: the same key never pays twice.
 /// </param>
 /// <param name="PerfectScore">No wrong answers, which earns a bonus.</param>
-/// <param name="EarnedXp">XP the activity itself was worth, for the double-XP boost to multiply.</param>
 /// <param name="EarnsSparks">
 /// Whether this activity is worth Sparks at all. False for a quiz attempt that did not pass:
 /// it still counts as a day of learning — the streak extends — but it earns nothing. The rule
@@ -38,7 +37,6 @@ public sealed record LearningActivity(
     LearningActivityKind Kind,
     string ReferenceKey,
     bool PerfectScore = false,
-    int EarnedXp = 0,
     bool EarnsSparks = true);
 
 public enum LearningActivityKind

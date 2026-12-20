@@ -18,6 +18,7 @@ public class LearningProgressService : ILearningProgressService
     private readonly ITrackRepository _trackRepository;
     private readonly IChapterCompletionRepository _chapters;
     private readonly ILessonQuizGate _quizGate;
+    private readonly LevelLadderService _ladder;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ILearningRewards _rewards;
     private readonly ILogger<LearningProgressService> _logger;
@@ -29,6 +30,7 @@ public class LearningProgressService : ILearningProgressService
         ITrackRepository trackRepository,
         IChapterCompletionRepository chapters,
         ILessonQuizGate quizGate,
+        LevelLadderService ladder,
         IUnitOfWork unitOfWork,
         ILearningRewards rewards,
         ILogger<LearningProgressService> logger)
@@ -39,6 +41,7 @@ public class LearningProgressService : ILearningProgressService
         _trackRepository = trackRepository;
         _chapters = chapters;
         _quizGate = quizGate;
+        _ladder = ladder;
         _unitOfWork = unitOfWork;
         _rewards = rewards;
         _logger = logger;
@@ -320,37 +323,11 @@ public class LearningProgressService : ILearningProgressService
         if (track is null || track.AllowsSelfDeclaredSkip || levelCompleted)
             return LevelLock.Open;
 
-        var levels = await _levelRepository.GetByTrackIdAsync(track.Id, ct);
+        var rung = (await _ladder.OfAsync(userId, track, ct)).RungOf(levelId);
 
-        if (levels.Count <= 1)
-            return LevelLock.Open;
-
-        var levelIds = levels.Select(l => l.Id).ToList();
-
-        var withLessons = (await _lessonRepository.GetPublishedAsync(userId, ct))
-            .Select(l => l.LevelId)
-            .ToHashSet();
-
-        var completedLevels = (await _chapters.GetAsync(userId, levelIds, ct))
-            .Select(c => c.LevelId)
-            .ToHashSet();
-
-        var shown = levels
-            .OrderBy(l => l.Order)
-            .ThenBy(l => l.Id)
-            .Where(l => withLessons.Contains(l.Id) || completedLevels.Contains(l.Id))
-            .ToList();
-
-        var index = shown.FindIndex(l => l.Id == levelId);
-
-        if (index <= 0)
-            return LevelLock.Open;
-
-        var previous = shown[index - 1];
-
-        return completedLevels.Contains(previous.Id)
-            ? LevelLock.Open
-            : LevelLock.Closed(previous.Title);
+        return rung is { PreviousCompleted: false, PreviousTitle: string previousTitle }
+            ? LevelLock.Closed(previousTitle)
+            : LevelLock.Open;
     }
 
     /// <summary>The level's own padlock: open, or closed behind a named predecessor.</summary>

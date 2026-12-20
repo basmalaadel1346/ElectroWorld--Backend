@@ -28,6 +28,8 @@ public partial class QuizAttempt
 
     public DateTime? CompletedAt { get; set; }
 
+    public int XpMultiplier { get; set; } = 1;
+
     public int? DurationSeconds { get; set; }
 
     public virtual Quiz Quiz { get; set; } = null!;

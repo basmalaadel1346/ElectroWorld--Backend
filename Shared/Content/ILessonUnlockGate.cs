@@ -42,12 +42,6 @@ public sealed record LessonGateActor(Guid UserId, bool IsLearner, bool IsAdmin =
 {
     public static LessonGateActor From(ClaimsPrincipal user, Guid userId) =>
         new(userId, user.IsInRole(AppRoles.Child), user.IsInRole(AppRoles.AnyAdmin));
-
-    /// <summary>
-    /// For a flow that has already applied its own access rule and is not the lesson's
-    /// ladder — the level-skip challenge, whose own rules decide who may try.
-    /// </summary>
-    public static LessonGateActor Internal(Guid userId) => new(userId, IsLearner: false);
 }
 
 /// <summary>

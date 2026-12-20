@@ -21,7 +21,7 @@ namespace AssessmentBL.Services
         private readonly IQuizAttemptService _attempts;
         private readonly LevelSkipEngine _engine;
         private readonly QuizRules _rules;
-        private readonly ILevelCatalog _levels;
+        private readonly ILevelUnlockGate _levelLocks;
         private readonly IDateTimeProvider _clock;
         private readonly AssessmentSettings _settings;
 
@@ -30,7 +30,7 @@ namespace AssessmentBL.Services
             IQuizAttemptService attempts,
             LevelSkipEngine engine,
             QuizRules rules,
-            ILevelCatalog levels,
+            ILevelUnlockGate levelLocks,
             IDateTimeProvider clock,
             IOptions<AssessmentSettings> settings)
         {
@@ -38,21 +38,22 @@ namespace AssessmentBL.Services
             _attempts = attempts;
             _engine = engine;
             _rules = rules;
-            _levels = levels;
+            _levelLocks = levelLocks;
             _clock = clock;
             _settings = settings.Value;
         }
 
         public async Task<LevelSkipStatusDto> GetStatusAsync(
             int levelId,
-            Guid userId,
+            LessonGateActor actor,
             CancellationToken cancellationToken = default)
         {
-            var levels = await _levels.GetLevelsInOrderAsync(cancellationToken);
+            var gate = await _levelLocks.CheckSkipAsync(actor, levelId, cancellationToken);
 
-            if (!levels.Any(l => l.Id == levelId))
+            if (!gate.IsVisible)
                 throw new KeyNotFoundException($"المستوى رقم {levelId} غير موجود");
 
+            var userId = actor.UserId;
             var rules = _rules.For(QuizTypes.LevelSkip);
 
             var status = new LevelSkipStatusDto
@@ -139,6 +140,9 @@ namespace AssessmentBL.Services
                 return Unavailable(status, LevelSkipUnavailableReasons.NotEnoughQuestions);
             }
 
+            if (!gate.IsUnlocked)
+                return Unavailable(status, LevelSkipUnavailableReasons.LevelNotReached);
+
             status.Status = LevelSkipStatuses.Available;
             status.QuestionCount = paper.QuestionIds.Count;
 
@@ -154,19 +158,15 @@ namespace AssessmentBL.Services
 
         public async Task<QuizAttemptResponseDto> StartAsync(
             int levelId,
-            Guid userId,
+            LessonGateActor actor,
             string? language = null,
             CancellationToken cancellationToken = default)
         {
             var quizId = await _engine.FindActiveQuizIdAsync(levelId, cancellationToken)
                 ?? throw new KeyNotFoundException($"لا يوجد اختبار تخطي متاح للمستوى رقم {levelId}");
 
-            // The attempt engine owns the rules for starting: it resumes an open
-            // challenge rather than creating a second one, and samples the level.
-            // A skip quiz belongs to a level, never to a lesson, so the lesson padlock has
-            // nothing to say here — the skip rules above already decided who may try.
             return await _attempts.StartAsync(
-                quizId, LessonGateActor.Internal(userId), previousAttemptId: null, language, cancellationToken);
+                quizId, actor, previousAttemptId: null, language, cancellationToken);
         }
     }
 }

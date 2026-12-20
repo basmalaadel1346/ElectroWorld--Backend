@@ -31,6 +31,7 @@ public static class SharedModule
         services.TryAddSingleton<ILearnerRewardsReader>(NullLearnerRewardsReader.Instance);
         services.TryAddSingleton<IAiSpendRecorder>(NullAiSpendRecorder.Instance);
         services.TryAddSingleton<ILearnerGameHistory>(NullLearnerGameHistory.Instance);
+        services.TryAddSingleton<IXpBoostReader>(NoXpBoost.Instance);
 
         // ---- Users: Identity-related abstractions (JWT / Google) placed here rather than UsersBL
         // so other modules can validate user identity or issue tokens without referencing the full Users module ----

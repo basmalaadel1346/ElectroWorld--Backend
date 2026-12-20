@@ -30,10 +30,12 @@ namespace AssessmentBL.Interfaces
 
         /// <summary>
         /// Child-facing: the active LevelAssessment quiz of a level, by level id.
-        /// 404 when the level does not exist or has no active quiz with questions.
+        /// 404 when the level is not one this learner may see, or has no active quiz with
+        /// questions; 403 when the level is locked for them.
         /// </summary>
         Task<LevelQuizResponseDto> GetForLevelAsync(
             int levelId,
+            LessonGateActor actor,
             string? language = null,
             CancellationToken cancellationToken = default);
 

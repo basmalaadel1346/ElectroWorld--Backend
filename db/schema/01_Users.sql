@@ -1,4 +1,24 @@
-﻿
+﻿/* ============================================================================
+   01 — the Users schema
+   ----------------------------------------------------------------------------
+   Creates the Users schema from nothing: 8 tables with their keys, defaults,
+   checks and foreign keys, their indexes, and the reference rows the
+   application needs.
+
+   Run 00_CreateDatabase.sql first, then 01 … 05 in order. Tables: Users,
+   AccountTypeChanges, ParentChildLinks, PasswordResetOTPs, RefreshTokens,
+   UniversityAdminAssignments, UserAiKeys, UserAiTaskRoutes.
+
+   Plain CREATE statements only: every key, default, check and foreign key
+   is declared inside its CREATE TABLE, tables are created in foreign-key
+   order, and nothing is ALTERed.
+
+   Generated from db/test/000_baseline_users_learningcontent.sql +
+   db/migrations 000 … 020_quiz_attempt_xp_multiplier.sql.
+   Do not edit by hand: change the schema with a new migration, then
+   regenerate (db/schema/README.md). An integration test compares a database
+   built from these scripts with one built by the migrations.
+   ============================================================================ */
 USE [VoltDB];
 GO
 

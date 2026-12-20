@@ -1,4 +1,4 @@
-using ContentBL.DTOs;
+﻿using ContentBL.DTOs;
 using ContentBL.Interfaces;
 using ContentDA.Entities;
 using ContentDA.Interfaces;
@@ -333,6 +333,22 @@ public class ChapterService : IChapterService, IChapterProgress
             // A concurrent request recorded it first. The chapter is complete, which satisfies the contract.
             return false;
         }
+    }
+
+    public async Task<bool> IsLevelCreditedAsync(
+        Guid userId, int levelId, CancellationToken cancellationToken = default)
+    {
+        if (await _completions.GetAsync(userId, levelId, cancellationToken) is null)
+            return false;
+
+        var lessons = await _lessons.GetVisibleByLevelIdAsync(levelId, userId, cancellationToken);
+
+        if (lessons.Count == 0)
+            return true;
+
+        var completed = (await _progress.GetCompletedLessonIdsAsync(userId, cancellationToken)).ToHashSet();
+
+        return lessons.All(l => completed.Contains(l.Id));
     }
 
     private static ChapterCompletionResponse Describe(ChapterCompletion completion, string message) =>

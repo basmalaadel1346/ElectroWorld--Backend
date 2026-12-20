@@ -5,6 +5,7 @@ using ElectroWorld.Swagger;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Shared.Common.Api;
+using Shared.Content;
 using Shared.Users;
 
 namespace ElectroWorld.Api.Controllers;
@@ -45,7 +46,8 @@ public class LevelSkipController : ControllerBase
     /// show the child BEFORE they commit to a timed challenge.
     ///
     /// When Unavailable, `unavailableReason` says why, machine-readably:
-    /// `NoQuiz` (the level has no active level-skip quiz), `NoPublishedLessons` (no lesson
+    /// `NoQuiz` (the level has no active level-skip quiz), `LevelNotReached` (the level is
+    /// not the one this learner is on, nor the one after it), `NoPublishedLessons` (no lesson
     /// of the level is visible to this learner), or `NotEnoughQuestions` — then
     /// `availableQuestions` and `requiredQuestions` say how far off it is ("7 of 10").
     /// The three fields are absent for every other status.
@@ -68,7 +70,8 @@ public class LevelSkipController : ControllerBase
     [SwaggerExample(404, @"{""success"":false,""message"":""المستوى رقم 2 غير موجود"",""data"":null,""code"":""NotFound""}")]
     public async Task<ActionResult<LevelSkipStatusDto>> GetStatus(int levelId, CancellationToken ct)
     {
-        var status = await _levelSkipService.GetStatusAsync(levelId, User.GetUserId(), ct);
+        var status = await _levelSkipService.GetStatusAsync(
+            levelId, LessonGateActor.From(User, User.GetUserId()), ct);
         return Ok(status);
     }
 
@@ -99,7 +102,7 @@ public class LevelSkipController : ControllerBase
         CancellationToken ct)
     {
         var attempt = await _levelSkipService.StartAsync(
-            levelId, User.GetUserId(), Request.ResolveContentLanguage(language), ct);
+            levelId, LessonGateActor.From(User, User.GetUserId()), Request.ResolveContentLanguage(language), ct);
         return Ok(attempt);
     }
 }

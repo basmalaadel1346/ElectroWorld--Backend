@@ -1,4 +1,24 @@
-﻿
+﻿/* ============================================================================
+   04 — the Gamification schema
+   ----------------------------------------------------------------------------
+   Creates the Gamification schema from nothing: 6 tables with their keys,
+   defaults, checks and foreign keys, their indexes, and the reference rows the
+   application needs.
+
+   Run 00_CreateDatabase.sql first, then 01 … 05 in order. Tables:
+   GameSessions, LearnerWallets, ShopItems, LearnerBoosts, LearnerItems,
+   SparkTransactions.
+
+   Plain CREATE statements only: every key, default, check and foreign key
+   is declared inside its CREATE TABLE, tables are created in foreign-key
+   order, and nothing is ALTERed.
+
+   Generated from db/test/000_baseline_users_learningcontent.sql +
+   db/migrations 000 … 020_quiz_attempt_xp_multiplier.sql.
+   Do not edit by hand: change the schema with a new migration, then
+   regenerate (db/schema/README.md). An integration test compares a database
+   built from these scripts with one built by the migrations.
+   ============================================================================ */
 USE [VoltDB];
 GO
 

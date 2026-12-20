@@ -36,6 +36,7 @@ namespace AssessmentBL.Services
         private readonly ILessonAvailability _lessons;
         private readonly ILessonProgressWriter _lessonProgress;
         private readonly ILessonUnlockGate _lessonLocks;
+        private readonly ILevelUnlockGate _levelLocks;
         private readonly IChapterProgress _chapters;
         private readonly PlacementEngine _placement;
         private readonly IAdaptivePlacementService _adaptivePlacement;
@@ -44,6 +45,7 @@ namespace AssessmentBL.Services
         private readonly IAttemptFollowUpQueue _followUps;
         private readonly ILearnerNotifier _notifier;
         private readonly ILearningRewards _rewards;
+        private readonly IXpBoostReader _boosts;
         private readonly AssessmentSettings _settings;
         private readonly ILogger<QuizAttemptService> _logger;
 
@@ -58,6 +60,7 @@ namespace AssessmentBL.Services
             ILessonAvailability lessons,
             ILessonProgressWriter lessonProgress,
             ILessonUnlockGate lessonLocks,
+            ILevelUnlockGate levelLocks,
             IChapterProgress chapters,
             PlacementEngine placement,
             IAdaptivePlacementService adaptivePlacement,
@@ -66,6 +69,7 @@ namespace AssessmentBL.Services
             IAttemptFollowUpQueue followUps,
             ILearnerNotifier notifier,
             ILearningRewards rewards,
+            IXpBoostReader boosts,
             IOptions<AssessmentSettings> settings,
             ILogger<QuizAttemptService> logger)
         {
@@ -79,6 +83,7 @@ namespace AssessmentBL.Services
             _lessons = lessons;
             _lessonProgress = lessonProgress;
             _lessonLocks = lessonLocks;
+            _levelLocks = levelLocks;
             _chapters = chapters;
             _placement = placement;
             _adaptivePlacement = adaptivePlacement;
@@ -87,6 +92,7 @@ namespace AssessmentBL.Services
             _followUps = followUps;
             _notifier = notifier;
             _rewards = rewards;
+            _boosts = boosts;
             _settings = settings.Value;
             _logger = logger;
         }
@@ -130,6 +136,17 @@ namespace AssessmentBL.Services
                     throw new ForbiddenException(lessonLock.Message);
             }
 
+            if (quiz.QuizType == QuizTypes.LevelAssessment && quiz.LevelId is int assessedLevelId)
+            {
+                var levelGate = await _levelLocks.CheckAsync(actor, assessedLevelId, cancellationToken);
+
+                if (!levelGate.IsVisible)
+                    throw new KeyNotFoundException($"الاختبار رقم {quizId} غير متاح");
+
+                if (!levelGate.IsUnlocked)
+                    throw new ForbiddenException(levelGate.Message);
+            }
+
             // The placement test is adaptive now: it is served and graded a few
             // questions at a time, so it cannot go through the all-at-once attempt
             // flow. Pointing at its own endpoint is more use than a generic refusal.
@@ -143,7 +160,7 @@ namespace AssessmentBL.Services
                     throw new BusinessRuleException("اختبار تخطي المستوى لا تتم إعادته");
 
                 return await StartLevelSkipAttemptAsync(
-                    quizId, quiz.LevelId, userId, resolvedLanguage, cancellationToken);
+                    quizId, quiz.LevelId, actor, resolvedLanguage, cancellationToken);
             }
 
             // A lesson quiz is a check, not a slot machine. Every attempt this learner has
@@ -362,15 +379,25 @@ namespace AssessmentBL.Services
         private async Task<QuizAttemptResponseDto> StartLevelSkipAttemptAsync(
             int quizId,
             int? levelId,
-            Guid userId,
+            LessonGateActor actor,
             string language,
             CancellationToken cancellationToken)
         {
             if (levelId is not int level)
                 throw new BusinessRuleException($"اختبار تخطي المستوى رقم {quizId} غير مرتبط بمستوى");
 
+            var userId = actor.UserId;
+
             if (await FindResumableAttemptIdAsync(userId, quizId, cancellationToken) is long openAttemptId)
                 return await ResumeAsync(openAttemptId, userId, language, cancellationToken);
+
+            var gate = await _levelLocks.CheckSkipAsync(actor, level, cancellationToken);
+
+            if (!gate.IsVisible)
+                throw new KeyNotFoundException($"اختبار تخطي المستوى رقم {level} غير متاح");
+
+            if (!gate.IsUnlocked)
+                throw new BusinessRuleException(gate.Message);
 
             var questionIds = await _levelSkip.SelectQuestionIdsAsync(level, userId, cancellationToken);
 
@@ -855,7 +882,6 @@ namespace AssessmentBL.Services
                         // "No mistakes" only counts when there was something to get
                         // wrong: an essay-only attempt is not a perfect score yet.
                         PerfectScore: graded.AutoGradedQuestions > 0 && graded.Mistakes.Count == 0,
-                        EarnedXp: graded.Points.EarnedPoints,
                         EarnsSparks: passed),
                     CancellationToken.None);
             }
@@ -1007,11 +1033,13 @@ namespace AssessmentBL.Services
                     AttemptScoring.ScorePercentage(scoredQuestions, wrongQuestionIds),
                     _settings.EffectiveLevelSkipPassPercentage);
 
+            var xpMultiplier = await XpMultiplierAsync(userId, attempt.StartedAt, _clock.UtcNow);
+
             try
             {
                 return await CommitSubmissionAsync(
                     attempt, confirmedMistakes, submittedEssays, scoredQuestions, wrongQuestionIds, autoGradedCount,
-                    correctAnswers, levelSkip, language, essayMaxPoints, cancellationToken);
+                    correctAnswers, levelSkip, language, essayMaxPoints, xpMultiplier, cancellationToken);
             }
             catch (DbUpdateException ex) when (ex.IsUniqueViolationOf("UQ_UserTopicStats_UserId_TopicId_Difficulty"))
             {
@@ -1067,6 +1095,7 @@ namespace AssessmentBL.Services
             LevelSkipResultDto? levelSkip,
             string language,
             IReadOnlyDictionary<int, byte> essayMaxPoints,
+            byte xpMultiplier,
             CancellationToken cancellationToken)
         {
             await using var transaction = await _db.Database.BeginTransactionAsync(CancellationToken.None);
@@ -1106,6 +1135,7 @@ namespace AssessmentBL.Services
             attempt.ScorePercentage = AttemptScoring.ScorePercentage(scoredQuestions, wrongQuestionIds);
             attempt.Status = QuizAttemptStatuses.Completed;
             attempt.CompletedAt = _clock.UtcNow;
+            attempt.XpMultiplier = xpMultiplier;
 
             await _db.SaveChangesAsync(CancellationToken.None);
 
@@ -1152,6 +1182,61 @@ namespace AssessmentBL.Services
                     .Select(m => new RecordedMistake(m.Id, m.QuestionId, m.SelectedOptionId))
                     .ToList(),
                 levelSkip);
+        }
+
+        private async Task RetrySkippedLevelCreditAsync(
+            CompletedAttempt attempt,
+            Guid userId,
+            CancellationToken cancellationToken)
+        {
+            try
+            {
+                if (attempt.LevelId is not int levelId)
+                    return;
+
+                if (await _chapters.IsLevelCreditedAsync(userId, levelId, cancellationToken))
+                    return;
+
+                var mistakes = await _db.QuizAttemptMistakes
+                    .AsNoTracking()
+                    .CountAsync(m => m.QuizAttemptId == attempt.Id, cancellationToken);
+
+                var verdict = LevelSkipVerdict(
+                    levelId,
+                    _rules.For(QuizTypes.LevelSkip).Hearts,
+                    mistakes,
+                    attempt.ScorePercentage,
+                    _settings.EffectiveLevelSkipPassPercentage);
+
+                if (!verdict.Passed)
+                    return;
+
+                await CreditSkippedLevelLessonsAsync(userId, levelId, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                _db.ChangeTracker.Clear();
+                _logger.LogWarning(ex,
+                    "The lessons of level-skip attempt {AttemptId} could not be credited again on read.",
+                    attempt.Id);
+            }
+        }
+
+        private async Task<byte> XpMultiplierAsync(Guid userId, DateTime startedAt, DateTime submittedAt)
+        {
+            try
+            {
+                return await _boosts.GetXpMultiplierForAttemptAsync(
+                    userId, startedAt, submittedAt, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex,
+                    "The XP multiplier of the attempt submitted by user {UserId} could not be read; it counts as 1.",
+                    userId);
+
+                return 1;
+            }
         }
 
         /// <summary>Passing a level-skip challenge completes that level's lessons.</summary>
@@ -1650,6 +1735,9 @@ namespace AssessmentBL.Services
             var resolvedLanguage = ContentLanguages.Normalize(language);
 
             var attempt = await LoadCompletedAttemptAsync(attemptId, userId, cancellationToken);
+
+            if (attempt.QuizType == QuizTypes.LevelSkip)
+                await RetrySkippedLevelCreditAsync(attempt, userId, cancellationToken);
 
             var saved = await LoadSavedGradingAsync(attemptId, cancellationToken);
 

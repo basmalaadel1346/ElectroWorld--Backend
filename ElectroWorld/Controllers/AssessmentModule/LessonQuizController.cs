@@ -84,13 +84,17 @@ public class LessonQuizController : ControllerBase
     /// Start it with POST /api/quiz-attempts?quizId={quizId}. Like the per-lesson
     /// lookup, the questions are served by that call, not by this one.
     ///
-    /// 404 when the level does not exist, or has no active quiz with questions.
+    /// 404 when the level is not one this learner may see, or has no active quiz with
+    /// questions. 403 when the level is locked for this learner, with the same message
+    /// GET /api/content/levels/{levelId}/access reports.
     /// </remarks>
     [HttpGet("for-level/{levelId:int}")]
-    [OutputCache(PolicyName = ResponseCachingPolicies.PublicContent)]
+    [OutputCache(PolicyName = ResponseCachingPolicies.PerLearner)]
     [ProducesResponseType(typeof(LevelQuizResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    [SwaggerExample(403, @"{""success"":false,""message"":""المستوى ده مقفول، لازم تخلّص \""مقدمة في الكهرباء\"" الأول عشان تفتحه."",""data"":null,""code"":""Forbidden""}")]
     [SwaggerExample(200, @"{
       ""levelId"": 3,
       ""quizId"": 21,
@@ -107,7 +111,8 @@ public class LessonQuizController : ControllerBase
         [FromQuery] string? language,
         CancellationToken ct)
     {
-        var quiz = await _quizService.GetForLevelAsync(levelId, Request.ResolveContentLanguage(language), ct);
+        var quiz = await _quizService.GetForLevelAsync(
+            levelId, LessonGateActor.From(User, User.GetUserId()), Request.ResolveContentLanguage(language), ct);
         return Ok(quiz);
     }
 }

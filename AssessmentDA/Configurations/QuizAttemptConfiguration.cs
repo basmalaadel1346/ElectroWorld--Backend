@@ -26,6 +26,8 @@ public class QuizAttemptConfiguration : IEntityTypeConfiguration<QuizAttempt>
                 "[Status] <> 'Completed' OR ([QuestionsAnsweredCount] = [TotalQuestionsAtAttempt] AND [CompletedAt] IS NOT NULL)");
             tb.HasCheckConstraint("CK_QuizAttempts_NotSelfReferencing",
                "[PreviousAttemptId] IS NULL OR [PreviousAttemptId] <> [Id]");
+            tb.HasCheckConstraint("CK_QuizAttempts_XpMultiplier",
+                "[XpMultiplier] >= 1");
         });
 
         entity.HasIndex(e => e.QuizId, "IX_QuizAttempts_QuizId");

@@ -1,5 +1,6 @@
 using AssessmentBL.DTOs.LevelSkip;
 using AssessmentBL.DTOs.QuizAttempt;
+using Shared.Content;
 
 namespace AssessmentBL.Interfaces
 {
@@ -11,7 +12,7 @@ namespace AssessmentBL.Interfaces
         /// </summary>
         Task<LevelSkipStatusDto> GetStatusAsync(
             int levelId,
-            Guid userId,
+            LessonGateActor actor,
             CancellationToken cancellationToken = default);
 
         /// <summary>
@@ -21,7 +22,7 @@ namespace AssessmentBL.Interfaces
         /// </summary>
         Task<QuizAttemptResponseDto> StartAsync(
             int levelId,
-            Guid userId,
+            LessonGateActor actor,
             string? language = null,
             CancellationToken cancellationToken = default);
     }

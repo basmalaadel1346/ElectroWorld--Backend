@@ -53,6 +53,12 @@ namespace AssessmentBL.DTOs.LevelSkip
         /// <summary>The level has no active LevelSkip quiz. An admin has to create and activate one.</summary>
         public const string NoQuiz = "NoQuiz";
 
+        /// <summary>
+        /// The level is not the one this learner is on, nor the one after it: a skip is
+        /// proof of a level already reached, never a shortcut past levels not reached.
+        /// </summary>
+        public const string LevelNotReached = "LevelNotReached";
+
         /// <summary>No lesson of the level is visible to this learner (all drafts, hidden, or an archived chapter they never started).</summary>
         public const string NoPublishedLessons = "NoPublishedLessons";
 

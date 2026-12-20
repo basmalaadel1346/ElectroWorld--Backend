@@ -30,6 +30,9 @@ public static class GamificationModule
         services.RemoveAll<ILearnerRewardsReader>();
         services.AddScoped<ILearnerRewardsReader, LearnerRewardsReaderService>();
 
+        services.RemoveAll<IXpBoostReader>();
+        services.AddScoped<IXpBoostReader, XpBoostReader>();
+
         services.AddScoped<IGameSessionService, GameSessionService>();
         // Closes stale sessions and purges old ones (run by GameSessionSweepWorker in the host).
         services.AddScoped<GameSessionMaintenanceService>();
